@@ -237,6 +237,24 @@ Do not make them recolours of the same base sprite.
 
 The starter species should initially have one base form each. Evolution and additional forms can be introduced in later milestones.
 
+## 2.5 Evolutions
+
+Each starter has two evolutions. An evolution is a **new body plan**, not the previous form with parts added: silhouette,
+posture and palette all change. Forms are bigger with each stage (48 → 56–68 → 72–80 px wide). Evolved forms face left
+in their art and are flipped in-game when walking right.
+
+Resident Daemons evolve as their bond grows (bond level rises every 10 pets). **Stage 2 at 20 pets (Bond Lv 3), stage 3 at
+40 pets (Bond Lv 5).** Guest Daemons never evolve. The values are prototype defaults and should be tuned.
+
+| Line | Stage 1 | Stage 2 | Stage 3 |
+|---|---|---|---|
+| Grass | **Borkchoy** — chubby front-view pup with a bok-choy crown | **Barkale** — lean side-view hound; the bok choy becomes a leafy back-pack, kale ruff, long plumed tail | **Howlettuce** — regal wolf with a peacock fan of lettuce and bok-choy leaves, yellow blossoms, drifting petals |
+| Fire | **Salamber** — chunky gecko with a flame-tipped tail | **Magmander** — long serpentine charcoal fire salamander with lava blotches, axolotl-like flame gills, a dorsal fire fin | **Calderander** — colossal rock beast carrying an erupting volcano with lava rivers and a smoke plume |
+| Water | **Krambit** — round front-view crab with crescent claws | **Krambrine** — armoured side-view lobster-crab with scimitar claws, antennae and a fan tail | **Krambarnacle** — walking reef fortress: coral spires, barnacles, a gold-set pearl, bioluminescent speckles, huge gilded blades |
+
+Evolutions keep the line's element, personality and favourite food. Each form has its own idle, walk, sleep and happy
+animations.
+
 ---
 
 # 3. Gameplay Systems

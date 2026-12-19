@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Daemon Daycare — prototype</title>
+<style>
+  :root { --u: 2px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; background: #1d1626; overflow: hidden;
+    font-family: "Menlo", "Monaco", "Courier New", monospace; font-weight: 700; color: #4a2f24; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; overflow: hidden; background: #8fcf6a; }
+  canvas#world { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  img, canvas { image-rendering: pixelated; }
+
+  .panel { border: calc(var(--u) * 8) solid transparent; border-image: url(../assets/ui/panel_cream.png) 8 fill / calc(var(--u) * 8) stretch; }
+  .wood  { border: calc(var(--u) * 8) solid transparent; border-image: url(../assets/ui/panel_wood.png) 8 fill / calc(var(--u) * 8) stretch; }
+  .btn   { border: calc(var(--u) * 8) solid transparent; border-image: url(../assets/ui/btn_sand.png) 8 fill / calc(var(--u) * 8) stretch; cursor: pointer; }
+  .btn.green { border-image-source: url(../assets/ui/btn_green.png); }
+  .btn.coral { border-image-source: url(../assets/ui/btn_coral.png); }
+  .btn:active { border-image-source: url(../assets/ui/btn_green_down.png); transform: translateY(var(--u)); }
+  .ico { width: calc(var(--u) * 16); height: calc(var(--u) * 16); display: block; }
+  .ico24 { width: calc(var(--u) * 24); height: calc(var(--u) * 24); display: block; }
+
+  /* top bar */
+  #top { position: absolute; left: calc(var(--u) * 3); right: calc(var(--u) * 3); top: calc(var(--u) * 2);
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #top .group { display: flex; gap: calc(var(--u) * 2); pointer-events: auto; }
+  .pill { display: flex; align-items: center; gap: calc(var(--u) * 3); padding: 0; font-size: calc(var(--u) * 8); line-height: 1; height: calc(var(--u) * 28); }
+  .pill .wood, .pill { color: #fff4dc; }
+  .pill.wood { border-width: calc(var(--u) * 6); border-image-width: calc(var(--u) * 6); padding: 0 calc(var(--u) * 2); height: calc(var(--u) * 24); text-shadow: 0 var(--u) 0 #4a2f24; }
+  #bell { position: relative; cursor: pointer; }
+  #badge { position: absolute; right: calc(var(--u) * -3); top: calc(var(--u) * -4); min-width: calc(var(--u) * 9); height: calc(var(--u) * 9);
+    background: #e8535f; color: #fff; border: var(--u) solid #2a1d2e; border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 6);
+    display: flex; align-items: center; justify-content: center; text-shadow: none; }
+  #badge.hide { display: none; }
+
+  /* toasts */
+  #toasts { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 32); display: flex; flex-direction: column; gap: calc(var(--u) * 2); align-items: flex-end; pointer-events: none; width: calc(var(--u) * 190); }
+  .toast { display: flex; align-items: center; gap: calc(var(--u) * 4); font-size: calc(var(--u) * 7); line-height: 1.25; animation: tin .25s steps(4) both; }
+  .toast.out { animation: tout .4s steps(4) both; }
+  .toast.panel { border-width: calc(var(--u) * 6); border-image-width: calc(var(--u) * 6); padding: 0 calc(var(--u) * 2); }
+  @keyframes tin { from { transform: translateX(calc(var(--u) * 40)); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes tout { to { transform: translateX(calc(var(--u) * 40)); opacity: 0; } }
+
+  /* nav */
+  #nav { position: absolute; left: 50%; bottom: calc(var(--u) * 2); transform: translateX(-50%); display: flex; gap: calc(var(--u) * 2); }
+  #nav .btn { width: calc(var(--u) * 52); height: calc(var(--u) * 42); border-width: calc(var(--u) * 6); border-image-width: calc(var(--u) * 6);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 6); padding: 0; }
+  #nav .btn .ico24 { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
+  #nav .btn.active { border-image-source: url(../assets/ui/btn_green.png); color: #fff; }
+
+  /* action menu */
+  #menu { position: absolute; display: none; transform: translate(-50%, -100%); gap: calc(var(--u) * 2); z-index: 5; }
+  #menu.show { display: flex; }
+  #menu .btn { width: calc(var(--u) * 34); height: calc(var(--u) * 36); border-width: calc(var(--u) * 6); border-image-width: calc(var(--u) * 6);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--u) * 5.5); padding: 0; gap: calc(var(--u) * 1); }
+  #menu .btn .ico { width: calc(var(--u) * 16); height: calc(var(--u) * 16); }
+
+  /* side panels */
+  .side { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 30); bottom: calc(var(--u) * 48); width: calc(var(--u) * 140); display: none; z-index: 6; overflow: hidden; }
+  .side.show { display: block; }
+  .side h2 { margin: 0; font-size: calc(var(--u) * 10); }
+  .side .sub { font-size: calc(var(--u) * 6); opacity: .75; margin-top: calc(var(--u) * 1); }
+  .side .row { display: flex; align-items: center; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 3); font-size: calc(var(--u) * 6); }
+  .bar { flex: 1; height: calc(var(--u) * 7); background: #5a3f33; border: var(--u) solid #2a1d2e; position: relative; }
+  .fill { height: 100%; box-shadow: inset 0 calc(var(--u) * -2) 0 rgba(0,0,0,.18), inset 0 var(--u) 0 rgba(255,255,255,.4); transition: width .3s steps(6); }
+  .fill.low { animation: blink .8s steps(2) infinite; }
+  @keyframes blink { 50% { filter: brightness(1.6); } }
+  .tag { display: inline-block; padding: calc(var(--u) * 1) calc(var(--u) * 3); background: #e9d9b4; border: var(--u) solid #6a4a3a; font-size: calc(var(--u) * 5.5); margin-right: calc(var(--u) * 2); }
+  .close { position: absolute; right: calc(var(--u) * 0); top: calc(var(--u) * -2); width: calc(var(--u) * 18); height: calc(var(--u) * 18); border-width: calc(var(--u) * 5); border-image-width: calc(var(--u) * 5);
+    display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 8); padding: 0; z-index: 2; }
+  #portrait { width: calc(var(--u) * 96); height: calc(var(--u) * 96); display: block; margin: calc(var(--u) * 2) 0 calc(var(--u) * 3); border: var(--u) solid #6a4a3a; }
+  #list .item { display: flex; align-items: center; gap: calc(var(--u) * 4); margin-bottom: calc(var(--u) * 3); cursor: pointer; border-width: calc(var(--u) * 5); border-image-width: calc(var(--u) * 5); font-size: calc(var(--u) * 6.5); }
+  #list .item canvas { width: calc(var(--u) * 32); height: calc(var(--u) * 32); flex: none; }
+  .hint { position: absolute; left: calc(var(--u) * 4); bottom: calc(var(--u) * 48); font-size: calc(var(--u) * 6); color: #fff4dc; background: rgba(42,29,46,.65); padding: calc(var(--u) * 2) calc(var(--u) * 4); pointer-events: none; transition: opacity .6s; }
+  .goal { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 30); width: calc(var(--u) * 128); display: flex; align-items: center; gap: calc(var(--u) * 3);
+    border-width: calc(var(--u) * 6); border-image-width: calc(var(--u) * 6); font-size: calc(var(--u) * 6); color: #fff4dc; text-shadow: 0 var(--u) 0 #4a2f24; pointer-events: none; }
+  .goal .fill { transition: none; }
+  #goaltxt { margin-bottom: calc(var(--u) * 2); white-space: nowrap; }
+  .goal.done { filter: hue-rotate(60deg) brightness(1.15); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="world" width="768" height="448"></canvas>
+
+    <div id="top">
+      <div class="group">
+        <div class="pill wood"><img class="ico" src="../assets/ui/icon_coin.png" alt=""><span id="coins">1,250</span></div>
+        <div class="pill wood"><img class="ico" src="../assets/ui/icon_hunger.png" alt=""><span id="berries">x5</span></div>
+      </div>
+      <div class="group">
+        <div class="pill wood"><img class="ico" src="../assets/ui/icon_sun.png" alt=""><span id="clock">Day 3 · 09:40</span></div>
+      </div>
+      <div class="group">
+        <div class="pill wood" id="bell"><img class="ico" src="../assets/ui/icon_bell.png" alt=""><span id="badge" class="hide">0</span></div>
+      </div>
+    </div>
+
+    <div id="goal" class="goal wood"><img class="ico" src="../assets/ui/icon_affection.png" alt=""><div style="flex:1"><div id="goaltxt">Daily goal</div><div class="bar"><div class="fill" id="goalfill" style="background:#ff8fb1;width:0"></div></div></div></div>
+    <div id="toasts"></div>
+    <div class="hint" id="hint">Tap a Daemon to select it · tap again for actions · Pet to earn coins</div>
+    <div id="menu"></div>
+
+    <div id="profile" class="side panel"></div>
+    <div id="list" class="side panel"></div>
+
+    <nav id="nav"></nav>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+"use strict";
+const { anims, layout } = window.DATA;
+const W = 768, H = 448;
+const canvas = document.getElementById("world");
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+const stage = document.getElementById("stage");
+let scale = 1;
+
+// ------------------------------------------------------------ assets
+// A() resolves an asset path; the single-file build (tools/build_dist.py) supplies window.ASSETS with inlined data URIs.
+const A = (p) => (window.ASSETS && window.ASSETS[p]) || p;
+const img = (src) => { const i = new Image(); i.src = A(src); return i; };
+const bg = img("../assets/env/daycare_bg.png");
+const sheets = {};
+for (const [sp, an] of Object.entries(anims)) {
+  sheets[sp] = {};
+  for (const name of Object.keys(an)) sheets[sp][name] = img(`../assets/anim/${sp}_${name}.png`);
+}
+const ICON = {};
+["home","daemons","bookings","nursery","shop","journal","coin","sun","bell","hunger","happiness","energy","cleanliness","health","affection"]
+  .forEach(n => ICON[n] = img(`../assets/ui/icon_${n}.png`));
+
+// ------------------------------------------------------------ species data (GDD s2)
+const SPECIES = {
+  borkchoy: { label: "Borkchoy", element: "Grass", color: "#b9e68f", flip: false, speed: 26, fav: "Sweet berries", habitat: "Meadows & gardens" },
+  salamber: { label: "Salamber", element: "Fire",  color: "#ffc58a", flip: true,  speed: 40, fav: "Spicy berries", habitat: "Warm, sunny spots" },
+  krambit:  { label: "Krambit",  element: "Water", color: "#a6dcf0", flip: false, speed: 22, fav: "Seaweed",       habitat: "Sandy beaches" },
+};
+// Evolution lines (GDD s2.5): form names per stage; residents evolve as their bond (pets given) grows.
+const LINES = {
+  // [sprite key, form name, art faces left (flip when walking right)]
+  borkchoy: [["borkchoy", "Borkchoy", false], ["barkale", "Barkale", true], ["howlettuce", "Howlettuce", true]],
+  salamber: [["salamber", "Salamber", true], ["magmander", "Magmander", true], ["calderander", "Calderander", true]],
+  krambit:  [["krambit", "Krambit", false], ["krambrine", "Krambrine", false], ["krambarnacle", "Krambarnacle", false]],
+};
+const EVO_PETS = [20, 40];                                     // pets needed for stage 2 / stage 3 (Bond Lv 3 / Lv 5)
+const stageFor = (pets) => pets >= EVO_PETS[1] ? 2 : pets >= EVO_PETS[0] ? 1 : 0;
+const skey = (d) => LINES[d.sp][d.stage || 0][0];
+const formName = (d) => LINES[d.sp][d.stage || 0][1];
+const fsize = (d) => anims[skey(d)].idle.size;
+const NEEDS = [
+  ["hunger", "Hunger", "#ef8a4e"], ["happiness", "Happy", "#ffd34a"], ["energy", "Energy", "#7fcf55"],
+  ["cleanliness", "Clean", "#8fd6f0"], ["health", "Health", "#e8535f"], ["affection", "Bond", "#ff8fb1"],
+];
+
+const daemons = [
+  mk("Pak",    "borkchoy", [300, 300], "Resident", "Loyal · Curious · Mischievous", 0),
+  mk("Cinder", "salamber", [440, 330], "Resident", "Energetic · Playful", 1),
+  mk("Snip",   "krambit",  [200, 372], "Resident", "Confident · Playful · Territorial", 2),
+  mk("Ember",  "salamber", [470, 215], "Guest of Trainer Mira · leaves Day 5", "Adventurous · Mischievous", 0, true),
+];
+function mk(name, sp, pos, own, pers, bed, guest) {
+  return { name, sp, x: pos[0], y: pos[1], own, pers, bed, guest: !!guest, state: "idle", anim: "idle", t: Math.random() * 3,
+    timer: 1 + Math.random() * 2, targets: [], face: 1, react: 0, hold: false, sleepGoal: false, stuck: 0, emote: null, toldHungry: -99,
+    activity: "Looking around", pets: 0, stage: 0, evolving: 0, lastPet: -99, axisFirst: sp === "krambit",
+    n: { hunger: 70 + Math.random() * 20, happiness: 70 + Math.random() * 20, energy: 60 + Math.random() * 35,
+         cleanliness: 70 + Math.random() * 20, health: 95, affection: guest ? 20 : 55 + Math.random() * 20 } };
+}
+daemons[2].n.energy = 32;     // Snip is sleepy: shows the bed behaviour early
+daemons[0].n.hunger = 38;     // Pak is peckish
+
+// ------------------------------------------------------------ world helpers
+const [wx0, wy0, wx1, wy1] = layout.walk;
+function blocked(x, y) {
+  if (x < wx0 || x > wx1 || y < wy0 || y > wy1) return true;
+  for (const [a, b, c, d] of layout.obstacles) if (x + 8 > a && x - 8 < c && y + 2 > b && y - 4 < d) return true;
+  const p = layout.pond, dx = (x - p.cx) / (p.rx + 6), dy = (y - p.cy) / (p.ry + 6);
+  return dx * dx + dy * dy < 1;
+}
+function randomFree(near, r) {
+  for (let i = 0; i < 40; i++) {
+    const x = near ? near[0] + (Math.random() * 2 - 1) * r : wx0 + Math.random() * (wx1 - wx0);
+    const y = near ? near[1] + (Math.random() * 2 - 1) * r : wy0 + 60 + Math.random() * (wy1 - wy0 - 60);
+    if (!blocked(x, y)) return [x, y];
+  }
+  return [300, 300];
+}
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// ------------------------------------------------------------ behaviour (needs + personality drive actions)
+function chooseTargets(d) {
+  const hs = layout.hotspots, r = Math.random();
+  d.activity = "Wandering";
+  if (d.sp === "borkchoy") {
+    const o = daemons.filter(x => x !== d && x.state !== "sleep");
+    if (r < 0.45 && o.length) { const f = o[Math.floor(Math.random() * o.length)]; d.activity = "Following " + f.name; return [randomFree([f.x, f.y], 50)]; }
+    if (r < 0.7) { d.activity = "Sniffing around the garden"; return [randomFree(hs.sand, 70)]; }
+  } else if (d.sp === "salamber") {
+    if (r < 0.25) { d.activity = "Warming up by the bench"; return [randomFree(hs.bench, 40)]; }
+    d.activity = "Running around";
+    return [randomFree(null)];
+  } else {
+    if (r < 0.4) { d.activity = "Digging in the sand"; return [randomFree(hs.sand, 60)]; }
+    if (r < 0.65) { d.activity = "Playing near the water"; return [randomFree(hs.pond, 40)]; }
+    d.activity = "Scuttling sideways";
+  }
+  return [randomFree(null)];
+}
+
+function step(d, dt) {
+  d.t += dt;
+  // needs
+  const sleeping = d.state === "sleep";
+  d.n.hunger -= (d.sp === "salamber" ? 0.55 : 0.4) * dt;
+  d.n.happiness -= 0.12 * dt;
+  d.n.cleanliness -= 0.1 * dt;
+  d.n.energy += (sleeping ? 3.2 : (d.state === "walk" ? -0.45 : -0.2) * (d.sp === "salamber" ? 1.5 : 1)) * dt;
+  if (d.n.hunger < 15) d.n.health -= 0.15 * dt; else if (d.n.health < 100) d.n.health += 0.05 * dt;
+  for (const k in d.n) d.n[k] = Math.max(0, Math.min(100, d.n[k]));
+  d.emote = d.n.hunger < 25 ? "hunger" : d.n.energy < 20 && !sleeping ? "energy" : d.n.cleanliness < 20 ? "cleanliness" : null;
+  if (d.n.hunger < 25 && clock.t - d.toldHungry > 60) { d.toldHungry = clock.t; toast("hunger", `${d.name} is getting hungry!`); }
+
+  if (d.evolving > 0) {
+    const before = d.evolving; d.evolving -= dt; d.state = "idle"; d.anim = "idle";
+    if (Math.random() < 0.5) burst("spark", d.x, d.y - fsize(d)[1] / 2, 1);
+    if (before > EVO_TIME / 2 && d.evolving <= EVO_TIME / 2) { d.stage = d.nextStage; burst("heart", d.x, d.y - 20, 10); }
+    if (d.evolving <= 0) {
+      d.evolving = 0; d.hold = selected === d; d.timer = 1; d.react = 1.5;
+      toast("affection", `${d.name} evolved into ${formName(d)}!`);
+      burst("spark", d.x, d.y - fsize(d)[1] / 2, 16); save();
+    }
+    return;
+  }
+  if (d.react > 0) { d.react -= dt; d.state = "happy"; d.anim = "happy"; if (d.react <= 0) { d.state = "idle"; d.timer = 1; } return; }
+  if (d.state === "sleep") {
+    d.anim = "sleep"; d.activity = "Sleeping";
+    if (d.n.energy >= 95) { d.state = "idle"; d.sleepGoal = false; d.timer = 1; toast("energy", `${d.name} woke up refreshed`); }
+    return;
+  }
+  if (d.hold) { d.state = "idle"; d.anim = "idle"; d.activity = "Waiting for you"; return; }
+  if (d.n.energy < 25 && !d.sleepGoal) {
+    d.sleepGoal = true; d.state = "walk"; d.activity = "Heading to bed"; d.stuck = 0;
+    d.targets = [layout.hotspots.gate.slice(), layout.beds[d.bed % layout.beds.length].slice()];
+  }
+  if (d.state === "idle") {
+    d.anim = "idle"; d.timer -= dt;
+    if (d.timer <= 0) { d.targets = chooseTargets(d); d.state = "walk"; d.stuck = 0; }
+    return;
+  }
+  // walking
+  const tg = d.targets[0];
+  if (!tg) { finishWalk(d); return; }
+  const dx = tg[0] - d.x, dy = tg[1] - d.y, dd = Math.hypot(dx, dy);
+  if (dd < 2.5) { d.targets.shift(); if (!d.targets.length) finishWalk(d); return; }
+  const sp = SPECIES[d.sp].speed * (d.boost || 1) * dt;
+  let mx = (dx / dd) * sp, my = (dy / dd) * sp;
+  if (d.axisFirst && Math.abs(dx) > 4) { mx = Math.sign(dx) * sp; my = 0; }   // Krambit walks sideways
+  let moved = false;
+  if (!blocked(d.x + mx, d.y + my)) { d.x += mx; d.y += my; moved = true; }
+  else if (!blocked(d.x + mx, d.y)) { d.x += mx; moved = true; }
+  else if (!blocked(d.x, d.y + my)) { d.y += my; moved = true; }
+  d.stuck = moved ? 0 : d.stuck + dt;
+  if (Math.abs(mx) > 0.01) d.face = Math.sign(mx);
+  d.anim = "walk";
+  if (d.stuck > 1.2) { d.targets = []; finishWalk(d); }
+}
+function finishWalk(d) {
+  d.boost = 1;
+  if (d.sleepGoal) { d.state = "sleep"; d.anim = "sleep"; return; }
+  d.state = "idle"; d.anim = "idle";
+  d.timer = (d.sp === "salamber" ? 0.8 : 2) + Math.random() * (d.sp === "salamber" ? 1.6 : 3.5);
+  d.activity = "Looking around";
+}
+
+// ------------------------------------------------------------ clock + toasts
+const clock = { t: 0, min: 9 * 60 + 40, day: 3, notes: 0 };
+const toasts = document.getElementById("toasts");
+function toast(icon, text) {
+  const el = document.createElement("div");
+  el.className = "toast panel";
+  el.innerHTML = `<img class="ico" src="${A(`../assets/ui/icon_${icon}.png`)}" alt=""><span>${text}</span>`;
+  toasts.appendChild(el);
+  while (toasts.children.length > 3) toasts.firstChild.remove();
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 4200);
+  clock.notes++;
+  const b = document.getElementById("badge"); b.textContent = clock.notes; b.classList.remove("hide");
+}
+const events = [
+  ["bookings", "New booking request from Trainer Joss"],
+  ["happiness", "Snip found a shiny shell on the beach"],
+  ["nursery", "An egg in the Nursery is warming up…"],
+  ["coin", "Trainer Mira left you a tip: +40"],
+];
+let evIdx = 0;
+setInterval(() => { const e = events[evIdx++ % events.length]; toast(e[0], e[1]); }, 17000);
+document.getElementById("bell").onclick = () => { clock.notes = 0; document.getElementById("badge").classList.add("hide"); toast("bell", "You're all caught up"); };
+
+// ------------------------------------------------------------ particles
+const parts = [];
+const HEART = ["0110110","1111111","1111111","0111110","0011100","0001000"];
+function burst(kind, x, y, n) {
+  for (let i = 0; i < n; i++)
+    parts.push({ kind, x: x + (Math.random() * 2 - 1) * 14, y: y - 10 - Math.random() * 14, vx: (Math.random() - .5) * 8, vy: -14 - Math.random() * 14, life: 1.2 + Math.random() * .6, age: 0 });
+}
+function drawHeart(x, y, c) { ctx.fillStyle = c; HEART.forEach((row, j) => [...row].forEach((v, i) => { if (v === "1") ctx.fillRect(x + i, y + j, 1, 1); })); }
+
+// ------------------------------------------------------------ game loop
+// pet Daemons -> earn coins (combos!) -> buy berries -> feed hungry Daemons -> happier Daemons pet better.
+// Daily goal: give every Daemon 3 pets. Every 10 pets a Daemon's bond levels up. Progress is saved in localStorage.
+const SAVE_KEY = "daemon-daycare-save-v1";
+const GOAL_PER = 3, BERRY_PRICE = 10;
+const G = { coins: 100, berries: 3, day: 3, pets: {}, aff: {}, goalDay: 3, goalPets: {}, goalDone: false, combo: 0, lastPet: -99 };
+try { if (!new URLSearchParams(location.search).get("reset")) Object.assign(G, JSON.parse(localStorage.getItem(SAVE_KEY) || "{}")); } catch (e) { /* no storage: play unsaved */ }
+clock.day = G.day;
+daemons.forEach(d => { d.pets = G.pets[d.name] || 0; d.stage = d.guest ? 0 : stageFor(d.pets); if (G.aff[d.name] != null) d.n.affection = G.aff[d.name]; });
+if (G.goalDay !== clock.day) { G.goalDay = clock.day; G.goalPets = {}; G.goalDone = false; }
+
+const bondLevel = (d) => 1 + Math.floor(d.pets / 10);
+function save() {
+  G.day = clock.day;
+  daemons.forEach(d => { G.pets[d.name] = d.pets; G.aff[d.name] = Math.round(d.n.affection); });
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { /* ignore */ }
+}
+function goalProgress() { return daemons.reduce((s, d) => s + Math.min(GOAL_PER, G.goalPets[d.name] || 0), 0); }
+function setHud() {
+  document.getElementById("coins").textContent = G.coins.toLocaleString("en-US");
+  document.getElementById("berries").textContent = "x" + G.berries;
+  const tot = GOAL_PER * daemons.length, got = goalProgress();
+  document.getElementById("goaltxt").textContent = G.goalDone ? "Daily goal complete!" : `Pet everyone ${GOAL_PER}x  ${got}/${tot}`;
+  document.getElementById("goalfill").style.width = (got / tot * 100) + "%";
+  document.getElementById("goal").classList.toggle("done", G.goalDone);
+}
+function newDay() {
+  G.goalDay = clock.day; G.goalPets = {}; G.goalDone = false;
+  toast("sun", `Day ${clock.day} begins — daily pet goal reset`); setHud(); save();
+}
+function floatText(text, x, y, color) { parts.push({ kind: "text", text, color, x, y, vx: 0, vy: -16, life: 1.1, age: 0 }); }
+
+const EVO_TIME = 2.2;
+function checkEvolution(d) {
+  if (d.guest || d.stage >= 2 || d.evolving > 0 || stageFor(d.pets) <= d.stage) return;
+  d.nextStage = d.stage + 1; d.evolving = EVO_TIME; d.react = 0; d.targets = []; d.hold = true;
+  toast("happiness", `${d.name} is evolving!`);
+}
+function petDaemon(d) {
+  const now = clock.t;
+  if (d.state === "sleep") return toast("energy", `Shh… ${d.name} is sleeping`);
+  if (d.n.hunger < 15) { d.emote = "hunger"; return toast("hunger", `${d.name} is too hungry to cuddle — feed them first!`); }
+  if (now - d.lastPet < 0.4) return;                         // tiny cooldown so a held tap can't spam
+  d.lastPet = now;
+  G.combo = now - G.lastPet < 2.5 ? G.combo + 1 : 1; G.lastPet = now;
+  const content = d.n.happiness / 100;                       // diminishing returns when already very happy
+  d.n.affection += 2 + 3 * (1 - content);
+  d.n.happiness += 1 + 5 * (1 - content * 0.6);
+  const gain = 1 + Math.floor(G.combo / 3);
+  G.coins += gain; d.pets++; d.react = 1.1; checkEvolution(d);
+  burst("heart", d.x, d.y - 20, 2 + Math.min(G.combo, 4));
+  floatText(`+${gain}`, d.x + 12, d.y - 38, "#ffe27a");
+  if (G.combo >= 3 && G.combo % 3 === 0) floatText(`combo x${G.combo}!`, d.x - 4, d.y - 54, "#ff8fb1");
+  if (d.pets % 10 === 0) { G.coins += 25; toast("affection", `${d.name}'s bond grew to Lv ${bondLevel(d)}! +25 coins`); burst("heart", d.x, d.y - 20, 12); }
+  G.goalPets[d.name] = (G.goalPets[d.name] || 0) + 1;
+  if (!G.goalDone && goalProgress() >= GOAL_PER * daemons.length) {
+    G.goalDone = true; G.coins += 60; toast("coin", "Daily goal complete! +60 coins");
+    daemons.forEach(x => burst("heart", x.x, x.y - 20, 6));
+  }
+  setHud(); save();
+}
+
+function act(d, what) {
+  if (what !== "pet") hideMenu();                            // Pet keeps the menu open so you can chain pets
+  if (what === "pet") petDaemon(d);
+  if (what === "feed") {
+    if (G.berries <= 0) {
+      if (G.coins < BERRY_PRICE) return toast("hunger", "No berries and not enough coins — keep petting!");
+      G.coins -= BERRY_PRICE; G.berries += 3; toast("coin", `Bought 3 berries for ${BERRY_PRICE} coins`);
+    }
+    G.berries--;
+    d.n.hunger += 32; d.n.happiness += 5; d.n.affection += 2; d.react = 1.4; burst("heart", d.x, d.y - 20, 3);
+    toast("hunger", `${d.name} munched ${SPECIES[d.sp].fav.toLowerCase()}`);
+  }
+  if (what === "play") { d.n.happiness += 14; d.n.energy -= 8; d.n.affection += 3; d.boost = 1.8; d.state = "walk"; d.hold = false; d.targets = [randomFree(null), randomFree(null), randomFree(null)]; d.activity = "Playing!"; select(null); burst("spark", d.x, d.y, 5); }
+  if (what === "clean") { d.n.cleanliness += 45; d.react = 1.3; burst("bubble", d.x, d.y - 10, 8); }
+  if (what === "info") openProfile(d);
+  setHud(); save();
+}
+setHud();
+setInterval(save, 3000);
+
+// ------------------------------------------------------------ selection + UI
+let selected = null, menuOpen = false, profileOf = null;
+const menuEl = document.getElementById("menu");
+const MENU = [["pet", "Pet", "affection"], ["feed", "Feed", "hunger"], ["play", "Play", "energy"], ["clean", "Wash", "cleanliness"], ["info", "Info", "journal"]];
+menuEl.innerHTML = MENU.map(([k, l, ic]) => `<div class="btn ${k === "info" ? "" : "green"}" data-k="${k}"><img class="ico" src="${A(`../assets/ui/icon_${ic}.png`)}" alt=""><span>${l}</span></div>`).join("");
+menuEl.onclick = (e) => { const b = e.target.closest(".btn"); if (b && selected) act(selected, b.dataset.k); };
+function select(d) { if (selected) selected.hold = false; selected = d; menuOpen = false; hideMenu(); if (d) d.hold = true; document.getElementById("hint").style.opacity = 0; }
+function showMenu(d) { menuOpen = true; menuEl.classList.add("show"); positionMenu(d); }
+function hideMenu() { menuOpen = false; menuEl.classList.remove("show"); }
+function positionMenu(d) {
+  const r = Math.min(Math.max(d.x * scale, 150 * scale / 2.2), (W - 80) * scale);
+  menuEl.style.left = r + "px"; menuEl.style.top = Math.max((d.y - fsize(d)[1] + 2) * scale, 60 * scale) + "px";
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const hit = [...daemons].sort((a, b) => b.y - a.y).find(d => Math.abs(x - d.x) < fsize(d)[0] * 0.42 && y > d.y - (fsize(d)[1] - 6) && y < d.y + 4);
+  if (hit) {
+    if (selected === hit) { menuOpen ? hideMenu() : showMenu(hit); }
+    else select(hit);
+  } else { select(null); closePanels(); }
+});
+
+const profileEl = document.getElementById("profile"), listEl = document.getElementById("list");
+function closePanels() { profileEl.classList.remove("show"); listEl.classList.remove("show"); profileOf = null; setNav("home"); }
+function openProfile(d) {
+  listEl.classList.remove("show"); profileOf = d;
+  const sp = SPECIES[d.sp];
+  profileEl.innerHTML = `
+    <div class="btn close" id="pclose">×</div>
+    <h2>${d.name}</h2>
+    <div class="sub" id="psub">${formName(d)} · ${sp.element} · Stage ${d.stage + 1}/3</div>
+    <canvas id="portrait" width="96" height="96"></canvas>
+    <div><span class="tag">${d.guest ? "Guest" : "Resident"}</span><span class="tag" id="act">${d.activity}</span></div>
+    <div class="sub" id="bondinfo" style="margin-top:calc(var(--u)*3)"></div>
+    ${d.guest ? `<div class="sub" style="margin-top:calc(var(--u)*3)">${d.own}</div>` : ""}
+    ${NEEDS.map(([k, l, c]) => `<div class="row"><img class="ico" style="width:calc(var(--u)*12);height:calc(var(--u)*12)" src="${A(`../assets/ui/icon_${k}.png`)}" alt=""><span style="width:calc(var(--u)*26)">${l}</span><div class="bar"><div class="fill" id="b_${k}" style="background:${c}"></div></div></div>`).join("")}
+    <div class="sub" style="margin-top:calc(var(--u)*4)">Personality: ${d.pers}</div>
+    <div class="sub">Favourite food: ${sp.fav}</div>
+    <div class="sub">Habitat: ${sp.habitat}</div>`;
+  profileEl.classList.add("show");
+  document.getElementById("pclose").onclick = closePanels;
+}
+function refreshProfile() {
+  if (!profileOf) return;
+  const d = profileOf;
+  for (const [k] of NEEDS) { const f = document.getElementById("b_" + k); if (f) { f.style.width = d.n[k] + "%"; f.classList.toggle("low", d.n[k] < 25); } }
+  const a = document.getElementById("act"); if (a) a.textContent = d.activity;
+  const ps = document.getElementById("psub"); if (ps) ps.textContent = `${formName(d)} · ${SPECIES[d.sp].element} · Stage ${d.stage + 1}/3`;
+  const bi = document.getElementById("bondinfo"); if (bi) bi.textContent = `Bond Lv ${bondLevel(d)} · ${d.pets} pets given` + (d.guest ? " · guests don't evolve" : d.stage < 2 ? ` · evolves at ${EVO_PETS[d.stage]} pets` : " · fully evolved");
+}
+
+const NAV = [["home", "Home"], ["daemons", "Daemons"], ["bookings", "Bookings"], ["nursery", "Nursery"], ["shop", "Shop"], ["journal", "Journal"]];
+const navEl = document.getElementById("nav");
+navEl.innerHTML = NAV.map(([k, l]) => `<div class="btn ${k === "home" ? "active" : ""}" data-k="${k}"><img class="ico24" src="${A(`../assets/ui/icon_${k}.png`)}" alt=""><span>${l}</span></div>`).join("");
+function setNav(k) { navEl.querySelectorAll(".btn").forEach(b => b.classList.toggle("active", b.dataset.k === k)); }
+navEl.onclick = (e) => {
+  const b = e.target.closest(".btn"); if (!b) return; const k = b.dataset.k;
+  if (k === "home") { closePanels(); select(null); return; }
+  if (k === "daemons") { openList(); return; }
+  setNav(k); toast(k, `${k[0].toUpperCase() + k.slice(1)} screen — not in the MVP prototype`);
+  setTimeout(() => setNav(listEl.classList.contains("show") ? "daemons" : "home"), 900);
+};
+function openList() {
+  profileEl.classList.remove("show"); profileOf = null; setNav("daemons");
+  listEl.innerHTML = `<div class="btn close" id="lclose">×</div><h2>Daemons</h2><div class="sub" style="margin-bottom:calc(var(--u)*4)">${daemons.length} in your care</div>` +
+    daemons.map((d, i) => `<div class="item btn" data-i="${i}"><canvas width="64" height="64" data-sp="${d.sp}"></canvas><div>${d.name}<div class="sub">${formName(d)} · ${d.guest ? "Guest" : "Resident"}</div></div></div>`).join("");
+  listEl.classList.add("show");
+  document.getElementById("lclose").onclick = closePanels;
+  listEl.querySelectorAll(".item").forEach(el => el.onclick = () => { const d = daemons[+el.dataset.i]; listEl.classList.remove("show"); select(d); openProfile(d); setNav("daemons"); });
+}
+
+// ------------------------------------------------------------ rendering
+function frameOf(d, name, t) {
+  const a = anims[d.key || skey(d)][name]; return Math.floor(t * a.fps) % a.frames;
+}
+function drawSprite(c, d, x, y, scaleUp, flip) {
+  const key = d.key || skey(d), a = d.anim, f = frameOf(d, a, d.t), im = sheets[key][a], [fw, fh] = anims[key][a].size;
+  if (!im.complete || !im.naturalWidth) return;
+  c.save();
+  const s = scaleUp || 1;
+  c.translate(Math.round(x), Math.round(y));
+  if (flip) c.scale(-1, 1);
+  c.drawImage(im, f * fw, 0, fw, fh, -fw / 2 * s, -(fh - 2) * s, fw * s, fh * s);
+  c.restore();
+}
+const fxc = document.createElement("canvas"); fxc.width = 96; fxc.height = 96;
+const fxg = fxc.getContext("2d"); fxg.imageSmoothingEnabled = false;
+function drawDaemon(d, fw, fh) {
+  const flip = LINES[d.sp][d.stage || 0][2] ? d.face > 0 : false;
+  if (d.evolving > 0) {                                       // evolution: pulsing white silhouette, then the new form appears
+    const ph = 1 - d.evolving / EVO_TIME;
+    fxg.clearRect(0, 0, 96, 96);
+    drawSprite(fxg, d, 48, 90, 1, flip);
+    fxg.globalCompositeOperation = "source-atop";
+    fxg.fillStyle = `rgba(255,255,255,${Math.min(1, 0.35 + ph * 0.9) * (0.55 + 0.45 * Math.sin(ph * 38))})`;
+    fxg.fillRect(0, 0, 96, 96);
+    fxg.globalCompositeOperation = "source-over";
+    ctx.drawImage(fxc, Math.round(d.x) - 48, Math.round(d.y) - 90);
+    ring(d.x, d.y - fh / 2, 8 + ph * 40, 6 + ph * 30, `rgba(255,244,168,${1 - ph})`);
+    return;
+  }
+  drawSprite(ctx, d, d.x, d.y, 1, flip);
+}
+function ring(x, y, rx, ry, col) {
+  ctx.fillStyle = col;
+  for (let a = 0; a < 6.283; a += 0.06) ctx.fillRect(Math.round(x + Math.cos(a) * rx), Math.round(y + Math.sin(a) * ry), 1, 1);
+}
+function tint() {
+  const h = clock.min / 60 % 24;
+  let col = null;
+  if (h < 5 || h >= 21) col = "rgba(30,40,110,0.42)";
+  else if (h < 7) col = "rgba(255,170,110,0.18)";
+  else if (h >= 18 && h < 21) col = `rgba(255,130,90,${0.08 + (h - 18) / 3 * 0.2})`;
+  if (col) { ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); }
+}
+function render() {
+  ctx.drawImage(bg, 0, 0);
+  // pond shimmer
+  const p = layout.pond, tt = performance.now() / 1000;
+  ctx.fillStyle = "#d8f4ff";
+  for (let i = 0; i < 9; i++) {
+    const ph = (tt * 0.5 + i * 0.37) % 1;
+    if (ph < 0.5) { const a = i * 2.4, rr = 0.2 + (i % 4) * 0.18; ctx.fillRect(Math.round(p.cx + Math.cos(a) * p.rx * rr - 1), Math.round(p.cy + Math.sin(a) * p.ry * rr), 3, 1); }
+  }
+  ring(p.cx - 18 + Math.sin(tt) * 4, p.cy + 8, 10 + (tt * 6 % 10), 4 + (tt * 3 % 5), "rgba(220,245,255,0.55)");
+  // daemons, back to front
+  [...daemons].sort((a, b) => a.y - b.y).forEach(d => {
+    ctx.fillStyle = "rgba(30,20,60,0.28)";
+    const [fw, fh] = fsize(d), wk = fw / 48;
+    ctx.beginPath(); ctx.ellipse(Math.round(d.x), Math.round(d.y), 14 * wk, 4 * wk, 0, 0, 7); ctx.fill();
+    if (d === selected) { ring(d.x, d.y, 19 * wk, 6 * wk, "#fff4a8"); ring(d.x, d.y + 1, 19 * wk, 6 * wk, "rgba(42,29,46,.6)"); }
+    drawDaemon(d, fw, fh);
+    if (d.emote && d.state !== "sleep") {
+      const bob = Math.round(Math.sin(performance.now() / 250) * 1.5);
+      ctx.fillStyle = "#fff4dc"; ctx.fillRect(d.x - 6, d.y - fh - 14 + bob, 12, 12);
+      ctx.fillStyle = "#2a1d2e"; ctx.fillRect(d.x - 7, d.y - fh - 13 + bob, 1, 10); ctx.fillRect(d.x + 6, d.y - fh - 13 + bob, 1, 10); ctx.fillRect(d.x - 5, d.y - fh - 15 + bob, 10, 1); ctx.fillRect(d.x - 5, d.y - fh - 2 + bob, 10, 1);
+      ctx.drawImage(ICON[d.emote], d.x - 5, d.y - fh - 13 + bob, 10, 10);
+    }
+    if (d === selected || (d.guest && d.state !== "sleep")) {
+      ctx.font = "bold 8px Menlo, monospace"; ctx.textAlign = "center";
+      const label = d.name + (d.guest ? " (guest)" : "");
+      const wdt = Math.ceil(ctx.measureText(label).width) + 6;
+      ctx.fillStyle = "rgba(42,29,46,0.82)"; ctx.fillRect(Math.round(d.x - wdt / 2), Math.round(d.y + 7), wdt, 11);
+      ctx.fillStyle = "#fff4dc"; ctx.fillText(label, Math.round(d.x), Math.round(d.y + 16));
+    }
+  });
+  // particles
+  for (const q of parts) {
+    const a = q.age / q.life; ctx.globalAlpha = Math.max(0, 1 - a * a);
+    if (q.kind === "text") {
+      ctx.font = "bold 8px Menlo, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#2a1d2e"; ctx.fillText(q.text, Math.round(q.x) + 1, Math.round(q.y) + 1);
+      ctx.fillStyle = q.color; ctx.fillText(q.text, Math.round(q.x), Math.round(q.y));
+    } else if (q.kind === "heart") drawHeart(Math.round(q.x), Math.round(q.y), "#ff6b8a");
+    else if (q.kind === "bubble") { ctx.strokeStyle = "#bfeaf7"; ctx.strokeRect(Math.round(q.x) + .5, Math.round(q.y) + .5, 4, 4); }
+    else { ctx.fillStyle = "#ffe9a0"; ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2); }
+    ctx.globalAlpha = 1;
+  }
+  tint();
+}
+
+// ------------------------------------------------------------ portrait + list sprites (animated, drawn from the same sheets)
+function drawPortraits(t) {
+  if (profileOf) {
+    const c = document.getElementById("portrait");
+    if (c) {
+      const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+      const sp = SPECIES[profileOf.sp];
+      g.fillStyle = sp.color; g.fillRect(0, 0, 96, 96);
+      g.fillStyle = "rgba(255,255,255,.35)";
+      for (let a = 0; a < 6.283; a += 0.04) for (let r = 0; r < 38; r += 3) g.fillRect(Math.round(48 + Math.cos(a) * r), Math.round(48 + Math.sin(a) * r * .8), 3, 3);
+      g.fillStyle = "rgba(60,40,70,.25)"; g.beginPath(); g.ellipse(48, 86, 26, 6, 0, 0, 7); g.fill();
+      const pd = { sp: profileOf.sp, stage: profileOf.stage, anim: profileOf.state === "sleep" ? "sleep" : "idle", t };
+      const [pw, ph] = fsize(profileOf), ps = [2, 1.5, 1.25, 1].find(k => pw * k <= 94 && ph * k <= 88);
+      drawSprite(g, pd, 48, 92, ps, false);
+    }
+  }
+  listEl.querySelectorAll("canvas").forEach((c, i) => {
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 64);
+    const d = daemons[i]; drawSprite(g, { sp: d.sp, stage: d.stage, anim: d.state === "sleep" ? "sleep" : "idle", t }, 32, 62, 1, false);
+  });
+}
+
+// ------------------------------------------------------------ main loop
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  clock.t += dt; acc += dt;
+  clock.min += dt * 4;                             // 1 real second = 4 game minutes (a day is ~6 min)
+  if (clock.min >= 24 * 60) { clock.min -= 24 * 60; clock.day++; newDay(); }
+  daemons.forEach(d => step(d, dt));
+  for (const q of parts) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].age > parts[i].life) parts.splice(i, 1);
+  render();
+  drawPortraits(clock.t);
+  if (menuOpen && selected) positionMenu(selected);
+  if (acc > 0.25) {
+    acc = 0;
+    const hh = Math.floor(clock.min / 60), mm = Math.floor(clock.min % 60);
+    document.getElementById("clock").textContent = `Day ${clock.day} · ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    refreshProfile();
+  }
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  scale = Math.min(innerWidth / W, innerHeight / H);
+  stage.style.width = W * scale + "px"; stage.style.height = H * scale + "px";
+  document.documentElement.style.setProperty("--u", scale + "px");
+}
+addEventListener("resize", resize); resize();
+
+// URL hooks for screenshots / demos:  ?select=Pak&menu=1&profile=1&list=1&t=50
+const q = new URLSearchParams(location.search);
+bg.onload = () => {
+  requestAnimationFrame(frame);
+  const pick = daemons.find(d => d.name === q.get("select"));
+  if (q.get("t")) { const n = +q.get("t") * 20; for (let i = 0; i < n; i++) { daemons.forEach(d => step(d, 0.05)); clock.t += 0.05; clock.min += 0.1; } }
+  if (pick) { select(pick); if (q.get("menu")) showMenu(pick); if (q.get("profile")) openProfile(pick); }
+  if (pick && q.get("pet")) for (let i = 0; i < +q.get("pet"); i++) { pick.lastPet = -99; petDaemon(pick); }
+  if (q.get("evoall")) daemons.filter(d => !d.guest).forEach(d => { d.pets = +q.get("evoall"); d.stage = stageFor(d.pets); });
+  if (pick && q.get("evo")) { pick.pets = Math.max(pick.pets, +q.get("evo")); pick.stage = stageFor(pick.pets); pick.evolving = 0; }
+  if (q.get("sim")) for (let i = 0; i < +q.get("sim") * 20; i++) { daemons.forEach(d => step(d, 0.05)); clock.t += 0.05; }
+  if (q.get("list")) openList();
+  if (q.get("toast")) toast("bookings", "New booking request from Trainer Joss");
+};
+})();
+</script>
+</body>
+</html>

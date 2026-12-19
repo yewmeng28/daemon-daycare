@@ -1,0 +1,308 @@
+{
+  "borkchoy": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        48,
+        48
+      ]
+    }
+  },
+  "barkale": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        68,
+        56
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        68,
+        56
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        68,
+        56
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        68,
+        56
+      ]
+    }
+  },
+  "howlettuce": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        76,
+        72
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        76,
+        72
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        76,
+        72
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        76,
+        72
+      ]
+    }
+  },
+  "salamber": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 10,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        48,
+        48
+      ]
+    }
+  },
+  "magmander": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        72,
+        50
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 10,
+      "size": [
+        72,
+        50
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        72,
+        50
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        72,
+        50
+      ]
+    }
+  },
+  "calderander": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        80,
+        72
+      ]
+    }
+  },
+  "krambit": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        48,
+        48
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        48,
+        48
+      ]
+    }
+  },
+  "krambrine": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        64,
+        58
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        64,
+        58
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        64,
+        58
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        64,
+        58
+      ]
+    }
+  },
+  "krambarnacle": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        80,
+        72
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        80,
+        72
+      ]
+    }
+  }
+}
