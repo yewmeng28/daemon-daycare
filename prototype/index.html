@@ -156,7 +156,9 @@ const EVO_PETS = [20, 40];                                     // pets needed fo
 const stageFor = (pets) => pets >= EVO_PETS[1] ? 2 : pets >= EVO_PETS[0] ? 1 : 0;
 const skey = (d) => LINES[d.sp][d.stage || 0][0];
 const formName = (d) => LINES[d.sp][d.stage || 0][1];
-const fsize = (d) => anims[skey(d)].idle.size;
+const SPRITE_MARGIN = 12;   // transparent padding the art tools add (left/right/top) so nothing is clipped
+// visible body size (without the padding): used for shadows, hit boxes, labels and portraits
+const fsize = (d) => { const [w, h] = anims[skey(d)].idle.size; return [w - 2 * SPRITE_MARGIN, h - SPRITE_MARGIN]; };
 const NEEDS = [
   ["hunger", "Hunger", "#ef8a4e"], ["happiness", "Happy", "#ffd34a"], ["energy", "Energy", "#7fcf55"],
   ["cleanliness", "Clean", "#8fd6f0"], ["health", "Health", "#e8535f"], ["affection", "Bond", "#ff8fb1"],

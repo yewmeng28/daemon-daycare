@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import engine  # noqa: E402
+engine.DEFAULT_MARGIN = 12
 from PIL import Image, ImageDraw  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "assets" / "concepts"

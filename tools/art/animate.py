@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import engine  # noqa: E402
+engine.DEFAULT_MARGIN = 12
 from PIL import Image, ImageDraw  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +51,7 @@ def main():
     # contact sheet (3x scale)
     k, pad = 3, 6
     maxn = max(len(f) for _, f in rows)
-    C = 66
+    C = 96
     W = maxn * (C * k + pad) + pad
     H = len(rows) * (C * k + pad) + pad
     cs = Image.new("RGBA", (W, H), GRASS)

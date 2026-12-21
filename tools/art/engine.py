@@ -103,10 +103,19 @@ def inside(zf):
     return lambda x, y: zf(x, y) > 0
 
 
+DEFAULT_MARGIN = 0   # creature tools set this so limbs/leaves/tails that overhang the design box are not clipped
+
+
 class Scene:
+    """Design coordinates are (0..w, 0..h). `margin` adds transparent room left/right/top (not bottom: feet sit on the
+    canvas floor), so parts that overhang the design box survive. Output is (w+2m, h+m)."""
     L = (-0.55, -0.65, 0.52)
 
-    def __init__(self, w=S, h=S):
+    def __init__(self, w=S, h=S, margin=None):
+        m = DEFAULT_MARGIN if margin is None else margin
+        self.m = m
+        self.dw, self.dh = w, h
+        w, h = w + 2 * m, h + m
         self.W, self.H = w, h
         self.col = [[None] * w for _ in range(h)]
         self.order = [[-1] * w for _ in range(h)]
@@ -120,9 +129,10 @@ class Scene:
         r = ramp(base) if isinstance(base, str) else base
         ln = math.sqrt(sum(c * c for c in self.L))
         L = tuple(c / ln for c in self.L)
+        mg = self.m
         for y in range(self.H):
             for x in range(self.W):
-                cx, cy = x + 0.5, y + 0.5
+                cx, cy = x + 0.5 - mg, y + 0.5 - mg
                 z = zf(cx, cy)
                 if z <= 0:
                     continue
@@ -143,7 +153,7 @@ class Scene:
         self.n += 1
 
     def dot(self, x, y, color):
-        self.manual.append((int(round(x)), int(round(y)), rgb(color) if isinstance(color, str) else color))
+        self.manual.append((int(round(x)) + self.m, int(round(y)) + self.m, rgb(color) if isinstance(color, str) else color))
 
     def dots(self, pts, color):
         for p in pts:
