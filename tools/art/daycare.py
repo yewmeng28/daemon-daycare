@@ -376,9 +376,11 @@ def main():
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     objs = []   # (base_y, sprite, x_left, y_top)
 
-    def put(sp, cx, base_y, shw=None):
+    props = []   # tall props are drawn at runtime, depth-sorted against the daemons
+
+    def put(sp, cx, base_y, shw=None, dyn=False):
         x, y = int(cx - sp.width / 2), int(base_y - sp.height)
-        objs.append((base_y, sp, x, y))
+        (props if dyn else objs).append((base_y, sp, x, y))
         if shw:
             shadow(sh, cx, base_y - 1, *shw)
 
@@ -388,11 +390,11 @@ def main():
                 (748, 66, tg), (24, 230, tg), (752, 232, tc), (24, 436, tg), (252, 330, tc), (500, 330, tg), (720, 300, tg),
                 (456, 410, tg), (300, 420, tc)]
     for x, by, t in tree_pts:
-        put(t, x, by + 4, (17, 5))
+        put(t, x, by + 4, (17, 5), dyn=True)
 
     # building
     b = sprite_building()
-    put(b, BUILDING[0] + 88, BUILDING[1] + 128, (92, 8))
+    put(b, BUILDING[0] + 88, BUILDING[1] + 128, (92, 8), dyn=True)
 
     # sleeping corner: beds + fence
     for cx, cy, c1, c2 in [(88, 134, "#6c7fd1", "#8ea0ec"), (140, 124, "#e0748a", "#f3a0b0"), (176, 156, "#6aae8a", "#8cd0aa")]:
@@ -404,35 +406,35 @@ def main():
     for y in range(sy0 + 20, sy1 - 8, 28):
         put(fv, sx0, y + 40)
         put(fv, sx1 - 6, y + 40)
-    put(sprite_lantern(), sx1 - 18, sy0 + 62, (6, 3))
-    put(sprite_bush("#58ad52"), sx0 + 20, sy1 + 8, (14, 4))
+    put(sprite_lantern(), sx1 - 18, sy0 + 62, (6, 3), dyn=True)
+    put(sprite_bush("#58ad52"), sx0 + 20, sy1 + 8, (14, 4), dyn=True)
 
     # feeding station
-    put(sprite_table(), 584, 152, (52, 7))
-    put(sprite_barrel(), 530, 150, (9, 3))
-    put(sprite_barrel(), 640, 150, (9, 3))
-    put(sprite_sign(), 626, 232, (10, 3))
+    put(sprite_table(), 584, 152, (52, 7), dyn=True)
+    put(sprite_barrel(), 530, 150, (9, 3), dyn=True)
+    put(sprite_barrel(), 640, 150, (9, 3), dyn=True)
+    put(sprite_sign(), 626, 232, (10, 3), dyn=True)
 
     # playground
     for x in range(SAND_AREA[0] + 6, SAND_AREA[2] - 6, 32):      # log border (top/bottom)
         pass
-    put(sprite_sandcastle(), 76, 368, (16, 4))
-    put(sprite_seesaw(), 160, 392, (30, 5))
+    put(sprite_sandcastle(), 76, 368, (16, 4), dyn=True)
+    put(sprite_seesaw(), 160, 392, (30, 5), dyn=True)
     put(sprite_ball(), 205, 376, (6, 2))
     put(sprite_bucket(), 108, 400, (6, 2))
-    put(sprite_bush("#4a9c4a"), 242, 300, (14, 4))
+    put(sprite_bush("#4a9c4a"), 242, 300, (14, 4), dyn=True)
 
     # decor
-    put(sprite_bench(), 330, 232, (20, 4))
-    put(sprite_bench(), 440, 232, (20, 4))
-    put(sprite_lantern(), 346, 150, (6, 3))
-    put(sprite_lantern(), 424, 150, (6, 3))
-    put(sprite_bush("#4a9c4a"), 330, 152, (14, 4))
-    put(sprite_bush("#4a9c4a"), 438, 152, (14, 4))
-    put(sprite_bush("#58ad52"), 512, 300, (14, 4))
-    put(sprite_bush("#58ad52"), 740, 420, (14, 4))
+    put(sprite_bench(), 330, 232, (20, 4), dyn=True)
+    put(sprite_bench(), 440, 232, (20, 4), dyn=True)
+    put(sprite_lantern(), 346, 150, (6, 3), dyn=True)
+    put(sprite_lantern(), 424, 150, (6, 3), dyn=True)
+    put(sprite_bush("#4a9c4a"), 330, 152, (14, 4), dyn=True)
+    put(sprite_bush("#4a9c4a"), 438, 152, (14, 4), dyn=True)
+    put(sprite_bush("#58ad52"), 512, 300, (14, 4), dyn=True)
+    put(sprite_bush("#58ad52"), 740, 420, (14, 4), dyn=True)
     for x, y, sz in [(572, 326, 1.0), (590, 342, 1.2), (722, 352, 1.1), (706, 420, 1.0), (610, 410, 0.9), (722, 392, 0.9)]:
-        put(sprite_rock(sz), x, y, (10, 3))
+        put(sprite_rock(sz), x, y, (10, 3), dyn=True)
 
     # bottom perimeter fence with a gate gap (x 340..420)
     for x in range(0, W, 32):
@@ -478,6 +480,16 @@ def main():
 
     bg.save(OUT / "daycare_bg.png")
 
+    # props atlas: sprites stacked vertically
+    props.sort(key=lambda o: o[0])
+    atlas = Image.new("RGBA", (max(o[1].width for o in props), sum(o[1].height for o in props)), (0, 0, 0, 0))
+    prop_meta, ay = [], 0
+    for base, sp_, x, y in props:
+        atlas.alpha_composite(sp_, (0, ay))
+        prop_meta.append([x, y, sp_.width, sp_.height, base, ay])
+        ay += sp_.height
+    atlas.save(OUT / "props.png")
+
     # layout for the prototype
     obstacles = [
         [BUILDING[0] + 4, BUILDING[1] + 20, BUILDING[0] + 172, BUILDING[1] + 134],
@@ -487,6 +499,8 @@ def main():
         [SLEEP_AREA[0] - 6, SLEEP_AREA[1] + 8, SLEEP_AREA[0] + 4, SLEEP_AREA[3]],       # left
         [SLEEP_AREA[2] - 8, SLEEP_AREA[1] + 8, SLEEP_AREA[2] + 4, SLEEP_AREA[3]],       # right
     ]
+    for bx in (330, 440):
+        obstacles.append([bx - 20, 228, bx + 20, 234])   # bench seat footprint
     for x, by, _ in tree_pts:
         if by > 90:
             obstacles.append([x - 28, by - 44, x + 28, by + 6])
@@ -494,6 +508,7 @@ def main():
         size=[W, H], tile=32,
         walk=[28, 96, 740, 414],
         obstacles=obstacles,
+        props=prop_meta,   # [x, y, w, h, base_y, atlas_y]
         pond=dict(cx=pcx, cy=pcy, rx=prx, ry=pry),
         beds=[[88, 148], [140, 138], [176, 170]],
         hotspots=dict(gate=[120, 196], food=[584, 176], sand=[140, 346], pond=[548, 344], door=[384, 170],

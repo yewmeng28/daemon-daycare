@@ -129,6 +129,7 @@ let scale = 1;
 const A = (p) => (window.ASSETS && window.ASSETS[p]) || p;
 const img = (src) => { const i = new Image(); i.src = A(src); return i; };
 const bg = img("../assets/env/daycare_bg.png");
+const propsImg = img("../assets/env/props.png");
 const sheets = {};
 for (const [sp, an] of Object.entries(anims)) {
   sheets[sp] = {};
@@ -521,8 +522,10 @@ function render() {
     if (ph < 0.5) { const a = i * 2.4, rr = 0.2 + (i % 4) * 0.18; ctx.fillRect(Math.round(p.cx + Math.cos(a) * p.rx * rr - 1), Math.round(p.cy + Math.sin(a) * p.ry * rr), 3, 1); }
   }
   ring(p.cx - 18 + Math.sin(tt) * 4, p.cy + 8, 10 + (tt * 6 % 10), 4 + (tt * 3 % 5), "rgba(220,245,255,0.55)");
-  // daemons, back to front
-  [...daemons].sort((a, b) => a.y - b.y).forEach(d => {
+  // daemons and tall props, back to front (a daemon is in front of a prop only if its feet are below the prop's base)
+  const drawables = daemons.map(d => ({ y: d.y, d })).concat(layout.props.map(q => ({ y: q[4], q })));
+  drawables.sort((a, b) => a.y - b.y).forEach(({ d, q }) => {
+    if (q) { ctx.drawImage(propsImg, 0, q[5], q[2], q[3], q[0], q[1], q[2], q[3]); return; }
     ctx.fillStyle = "rgba(30,20,60,0.28)";
     const [fw, fh] = fsize(d), wk = fw / 48;
     ctx.beginPath(); ctx.ellipse(Math.round(d.x), Math.round(d.y), 14 * wk, 4 * wk, 0, 0, 7); ctx.fill();
