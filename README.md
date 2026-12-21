@@ -19,3 +19,18 @@ Pushing to `main` runs `.github/workflows/pages.yml`, which regenerates the art 
 and publishes `dist/` to GitHub Pages. You can also run it manually from the Actions tab.
 
 One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+
+## App (GDD Milestone 1: Vite + React + TypeScript + Phaser 3)
+
+```bash
+npm install
+npm run dev      # syncs art into public/assets, starts Vite
+npm test         # Vitest
+npm run lint
+npm run build    # type-check + production build into dist-app/
+```
+
+Set `VITE_BASE=/daemon-daycare/` when building for a GitHub Pages project site (the workflow does this).
+The deployed site serves the app at the root and the playable single-file prototype at `/prototype/`.
+The game code lives in `src/game` (Phaser), UI shell in `src/app` (React) and rules in `src/domain` (framework-free).

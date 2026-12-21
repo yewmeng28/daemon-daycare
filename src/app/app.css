@@ -1,0 +1,7 @@
+html, body, #root { height: 100%; margin: 0; }
+body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: #fff4dc; overscroll-behavior: none; }
+.shell { display: flex; flex-direction: column; height: 100%; padding-bottom: env(safe-area-inset-bottom); }
+.top { padding: 6px 12px; background: #5a3d2b; border-bottom: 3px solid #2a1d2e; }
+.top h1 { margin: 0; font-size: 16px; }
+.stage { flex: 1; min-height: 0; }
+.stage canvas { image-rendering: pixelated; touch-action: none; }

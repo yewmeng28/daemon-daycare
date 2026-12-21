@@ -32,10 +32,22 @@ jobs:
           python3 -I tools/build_prototype.py
       - name: Build single-file game
         run: python3 -I tools/build_dist.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - name: Build app (Vite, repository subpath base)
+        run: |
+          VITE_BASE="/${GITHUB_REPOSITORY#*/}/" npm run build
+          mkdir -p dist-app/prototype
+          cp dist/daemon-daycare.html dist-app/prototype/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: dist-app
 
   deploy:
     needs: build
