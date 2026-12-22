@@ -25,3 +25,5 @@ replay_pid*
 node_modules/
 dist-app/
 public/assets/
+test-results/
+playwright-report/

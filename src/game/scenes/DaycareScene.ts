@@ -74,6 +74,12 @@ export class DaycareScene extends Phaser.Scene {
     // test hook: ?select=d1 preselects a daemon (used for screenshots / e2e)
     const pre = new URLSearchParams(window.location.search).get("select");
     if (pre) this.select(this.entities.find((e) => e.daemon.id === pre) ?? null);
+    // test hook: ?debug exposes daemon world positions so browser tests can click on them
+    if (new URLSearchParams(window.location.search).has("debug")) {
+      (window as unknown as { __daycare: unknown }).__daycare = {
+        daemons: () => this.entities.map((e) => ({ id: e.daemon.id, x: e.x, y: e.y, height: e.sprite.height })),
+      };
+    }
     const off = this.bus.on("command", (c) => this.handle(c));
     this.events.on("shutdown", () => {
       off();
