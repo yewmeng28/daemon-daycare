@@ -3,6 +3,7 @@ import { SPECIES } from "../../domain/creatures/species";
 import type { Daemon } from "../../domain/creatures/daemon";
 import type { Rng } from "../../domain/creatures/wander";
 import { Wanderer } from "../../domain/creatures/wanderer";
+import { isAdult } from "../../domain/breeding/breeding";
 import { isRested, tickNeeds, wantsSleep } from "../../domain/care/needs";
 import type { CollisionGrid } from "../../domain/world/collision";
 import type { Point } from "../../domain/world/pathfinding";
@@ -93,6 +94,7 @@ export class DaemonEntity {
   update(dtMs: number): void {
     const d = this.daemon;
     d.needs = tickNeeds(d.needs, d.speciesId, (dtMs / 1000) * this.timeScale, this.isSleeping);
+    d.ageDays += dtMs / 86_400_000;
 
     if (this.mode === "free" && wantsSleep(d.needs)) this.sleep();
     else if (this.mode === "sleeping" && isRested(d.needs)) this.wake();
@@ -240,7 +242,9 @@ export class DaemonEntity {
     this.sprite
       .setPosition(x, y + 2 + this.fxY)
       .setAngle(this.fxAngle)
+      .setScale(isAdult(this.daemon) ? 1 : 0.75)
       .setFlipX(SPECIES[this.daemon.speciesId].flip && this.brain.facingRight);
+    if (this.daemon.tint !== undefined) this.sprite.setTint(this.daemon.tint);
     this.shadow.setPosition(x, y).setDepth(depthFor(y) - 0.5);
     this.ring.setPosition(x, y + 1).setDepth(depthFor(y) - 0.4);
     this.sprite.setDepth(depthFor(y));

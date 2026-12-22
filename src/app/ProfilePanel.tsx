@@ -40,7 +40,15 @@ export function ProfilePanel({ daemon, booking, view, inventory, onCommand, onCl
           </>
         )}
         <dt>Age</dt>
-        <dd>{daemon.ageDays} days</dd>
+        <dd>
+          {Math.floor(daemon.ageDays)} days{daemon.adult ? "" : " (baby)"}
+        </dd>
+        {daemon.parentNames && (
+          <>
+            <dt>Parents</dt>
+            <dd>{daemon.parentNames.join(" & ")}</dd>
+          </>
+        )}
         <dt>Personality</dt>
         <dd>{daemon.personality.join(", ")}</dd>
       </dl>

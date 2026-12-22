@@ -6,7 +6,7 @@ import { loadGame, type BootResult } from "../persistence/boot";
 import { SaveError } from "../persistence/errors";
 import { reputationLevel } from "../domain/bookings/bookings";
 import { ProfilePanel } from "./ProfilePanel";
-import { BookingsPanel, ShopPanel } from "./Panels";
+import { BookingsPanel, NurseryPanel, ShopPanel } from "./Panels";
 
 const store = new IndexedDbStore();
 
@@ -36,7 +36,7 @@ function Game({ boot }: { boot: BootResult }) {
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const gm = useMemo(() => new GameManager(boot.care, store), [boot]);
-  const [panel, setPanel] = useState<"bookings" | "shop" | null>(null);
+  const [panel, setPanel] = useState<"bookings" | "shop" | "nursery" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [snap, setSnap] = useState<StateSnapshot | null>(null);
   const [toast, setToast] = useState<string | null>(boot.notice ?? null);
@@ -81,15 +81,18 @@ function Game({ boot }: { boot: BootResult }) {
     <div className="shell">
       <header className="top">
         <h1>Daemon Daycare</h1>
-        {snap && (
-          <div className="stats" aria-label="Daycare status">
-            <span title="Coins">🪙 <b data-testid="coins">{snap.coins}</b></span>
-            <span title="Reputation level">⭐ Lv {reputationLevel(snap.reputation)}</span>
-          </div>
-        )}
+        <div className="stats" aria-label="Daycare status">
+          <span title="Coins">
+            🪙 <b data-testid="coins">{snap ? snap.coins : "…"}</b>
+          </span>
+          <span title="Reputation level">⭐ Lv {snap ? reputationLevel(snap.reputation) : 1}</span>
+        </div>
         <nav className="menu" aria-label="Daycare">
           <button onClick={() => setPanel(panel === "bookings" ? null : "bookings")}>
             Bookings{snap && snap.offers.length > 0 ? ` (${snap.offers.length})` : ""}
+          </button>
+          <button onClick={() => setPanel(panel === "nursery" ? null : "nursery")}>
+            Nursery{snap && snap.eggs.length > 0 ? ` (${snap.eggs.length})` : ""}
           </button>
           <button onClick={() => setPanel(panel === "shop" ? null : "shop")}>Shop</button>
         </nav>
@@ -104,6 +107,7 @@ function Game({ boot }: { boot: BootResult }) {
         <main ref={host} className="stage" />
         {toast && <div className="toast">{toast}</div>}
         {snap && panel === "bookings" && <BookingsPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
+        {snap && panel === "nursery" && <NurseryPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
         {snap && panel === "shop" && <ShopPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
         {daemon && view && snap && !panel && (
           <ProfilePanel

@@ -33,7 +33,7 @@ export type BookingEvent =
 /** reputation needed for each level (level 1 at 0 points) */
 export const REPUTATION_STEPS = [0, 10, 25, 50, 100];
 export const MAX_OFFERS = 3;
-export const MAX_DAEMONS = 8;
+export const MAX_DAEMONS = 12;
 
 export function reputationLevel(rep: number): number {
   let lvl = 1;

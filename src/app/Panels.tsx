@@ -1,5 +1,6 @@
 import { FOODS, FOOD_IDS } from "../domain/care/food";
 import { PRICES } from "../domain/economy/shop";
+import { BREEDING } from "../domain/breeding/breeding";
 import { REPUTATION_STEPS, maxGuests, reputationLevel, rewardMultiplier } from "../domain/bookings/bookings";
 import { SPECIES } from "../domain/creatures/species";
 import { formatDuration } from "../domain/simulation/simulate";
@@ -84,6 +85,65 @@ export function ShopPanel({ snap, onCommand, onClose }: Props) {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+export function NurseryPanel({ snap, onCommand, onClose }: Props) {
+  const now = Date.now();
+  return (
+    <section className="modal" role="dialog" aria-label="Nursery">
+      <button className="close" onClick={onClose} aria-label="Close nursery">
+        ×
+      </button>
+      <h2>Nursery</h2>
+      <p className="sub">
+        Eggs {snap.eggs.length}/{BREEDING.maxEggs} · supervised breeding costs {BREEDING.fee} coins when it works
+      </p>
+      <h3>Eggs</h3>
+      {snap.eggs.length === 0 && <p className="empty">No eggs yet.</p>}
+      {snap.eggs.map((e) => {
+        const pct = Math.min(100, Math.round(((now - e.createdAt) / (e.hatchAt - e.createdAt)) * 100));
+        return (
+          <div className="card" key={e.id}>
+            <div style={{ flex: 1 }}>
+              🥚 <strong>
+                {e.parents[0]} &amp; {e.parents[1]}
+              </strong>
+              <small>Hatches in {formatDuration(Math.max(0, e.hatchAt - now))}</small>
+              <div className="bar" role="progressbar" aria-label="Incubation" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <i className="affection" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+            <div className="btns">
+              <button disabled={now < e.nextWarmAt} onClick={() => onCommand({ type: "warmEgg", eggId: e.id })}>
+                Keep warm
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <h3>Pairs</h3>
+      {snap.pairs.length === 0 && <p className="empty">You need at least two resident Daemons.</p>}
+      {snap.pairs.map((p) => (
+        <div className="card" key={`${p.a}|${p.b}`}>
+          <div style={{ flex: 1 }}>
+            <strong>
+              {p.aName} + {p.bName}
+            </strong>
+            <small>{p.ok ? `${p.chance}% chance of success` : p.reason}</small>
+            <div className="bar" role="progressbar" aria-label={`Bond ${p.aName} and ${p.bName}`} aria-valuenow={p.bondPct} aria-valuemin={0} aria-valuemax={100}>
+              <i className="happiness" style={{ width: `${p.bondPct}%` }} />
+            </div>
+          </div>
+          <div className="btns">
+            <button disabled={!p.ok} onClick={() => onCommand({ type: "breed", a: p.a, b: p.b })} aria-label={`Breed ${p.aName} and ${p.bName}`}>
+              Breed
+            </button>
+          </div>
+        </div>
+      ))}
+      <p className="hint">Daemons that spend time close together build a bond (the bar). Bonded, happy pairs may start a family on their own.</p>
     </section>
   );
 }

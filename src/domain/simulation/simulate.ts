@@ -3,6 +3,7 @@ import { BALANCE, isRested, tickNeeds, wantsSleep } from "../care/needs";
 import type { CareState } from "../care/state";
 import { advanceBookings, type BookingEvent } from "../bookings/bookings";
 import { rescueIfBroke } from "../economy/shop";
+import { hatchDueEggs, naturalBreeding, type BreedingEvent } from "../breeding/breeding";
 
 export const MAX_OFFLINE_MS = 7 * 24 * 3600 * 1000;
 const STEP_S = 300;
@@ -16,6 +17,7 @@ export interface SimulationResult {
   state: CareState;
   events: SimEvent[];
   bookingEvents: BookingEvent[];
+  breedingEvents: BreedingEvent[];
   elapsedMs: number;
 }
 
@@ -26,7 +28,7 @@ export function elapsedMs(from: number, now: number, cap = MAX_OFFLINE_MS): numb
 }
 
 function simulateDaemon(d: Daemon, seconds: number, events: SimEvent[]): Daemon {
-  const out: Daemon = { ...d, needs: { ...d.needs } };
+  const out: Daemon = { ...d, needs: { ...d.needs }, ageDays: d.ageDays + seconds / 86400 };
   const startedAwake = out.status === "active";
   const health = out.needs.health;
   let left = seconds;
@@ -49,16 +51,21 @@ function simulateDaemon(d: Daemon, seconds: number, events: SimEvent[]): Daemon 
  * Catch the whole game up to `now`. Pure and deterministic: the input state is not modified.
  * Later milestones add incubation, bookings and crops here.
  */
-export function simulateGame(state: CareState, now: number, bookingTimeScale = 1): SimulationResult {
+export function simulateGame(state: CareState, now: number, timeScale = 1): SimulationResult {
   const ms = elapsedMs(state.lastSimulatedAt, now);
   const events: SimEvent[] = [];
   const next: CareState = structuredClone(state);
   next.daemons = next.daemons.map((d) => simulateDaemon(d, ms / 1000, events));
   next.lastSimulatedAt = Math.max(now, state.lastSimulatedAt);
   // the same inputs always give the same trainers: the random stream is seeded from the schedule
-  const bookingEvents = advanceBookings(next, next.lastSimulatedAt, seeded(next.nextOfferAt), bookingTimeScale);
+  const bookingEvents = advanceBookings(next, next.lastSimulatedAt, seeded(next.nextOfferAt), timeScale);
   rescueIfBroke(next);
-  return { state: next, events, bookingEvents, elapsedMs: ms };
+  const rng = seeded(next.nextOfferAt + 1);
+  const breedingEvents = [
+    ...naturalBreeding(next, next.lastSimulatedAt, ms / 3_600_000, rng, timeScale),
+    ...hatchDueEggs(next, next.lastSimulatedAt, rng),
+  ];
+  return { state: next, events, bookingEvents, breedingEvents, elapsedMs: ms };
 }
 
 /** small deterministic PRNG (mulberry32) */

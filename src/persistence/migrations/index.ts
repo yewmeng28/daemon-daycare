@@ -1,6 +1,6 @@
 import { SaveError } from "../errors";
 
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 /** migrations[n] upgrades a version-n save object to version n + 1 */
 export type Migrations = Record<number, (save: Record<string, unknown>) => Record<string, unknown>>;
@@ -16,6 +16,8 @@ export const MIGRATIONS: Migrations = {
       : state.daemons;
     return { ...s, state: { ...state, daemons, coins: 100, reputation: 0, bookings: [], offers: [], nextId: 1, completedBookings: 0 } };
   },
+  // 2 -> 3 (Milestone 8): nursery. Existing daemons are fully grown and ready to breed.
+  2: (s) => ({ ...s, state: { ...(s.state as object), eggs: [], bonds: {} } }),
 };
 
 export function migrate(save: Record<string, unknown>, migrations: Migrations = MIGRATIONS, target = CURRENT_SAVE_VERSION): Record<string, unknown> {

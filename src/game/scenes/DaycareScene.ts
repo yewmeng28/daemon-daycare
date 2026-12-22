@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { SPECIES } from "../../domain/creatures/species";
 import { feed, canFeed, groom, pet } from "../../domain/care/actions";
 import { FOODS } from "../../domain/care/food";
 import { createCareState, type CareState } from "../../domain/care/state";
@@ -8,6 +9,10 @@ import { acceptOffer, advanceBookings, declineOffer, type BookingEvent } from ".
 import { buyFood, rescueIfBroke } from "../../domain/economy/shop";
 import type { Daemon } from "../../domain/creatures/daemon";
 import { bookingTimeScale } from "../../utils/params";
+import {
+  BREEDING, addBond, bondSeconds, breedSupervised, eligibility, hatchDueEggs, isAdult, isResident, naturalBreeding, successChance, warmEgg,
+  type BreedingEvent,
+} from "../../domain/breeding/breeding";
 import { CollisionGrid, type WorldLayout } from "../../domain/world/collision";
 import { depthFor, type Prop } from "../../utils/depth";
 import { DaemonEntity } from "../entities/DaemonEntity";
@@ -119,7 +124,7 @@ export class DaycareScene extends Phaser.Scene {
   }
 
   /** residents start around the lawn, guests walk in through the door */
-  private spawnEntity(d: Daemon): DaemonEntity {
+  private spawnEntity(d: Daemon, near?: [number, number]): DaemonEntity {
     const i = this.entities.length;
     const lawn: [number, number][] = [
       [200, 250],
@@ -131,7 +136,7 @@ export class DaycareScene extends Phaser.Scene {
       [140, 300],
       [620, 220],
     ];
-    const at = d.ownership.kind === "guest" ? [this.layout.hotspots.door[0], this.layout.hotspots.door[1] + 36] : lawn[i % lawn.length];
+    const at = near ?? (d.ownership.kind === "guest" ? [this.layout.hotspots.door[0], this.layout.hotspots.door[1] + 36] : lawn[i % lawn.length]);
     const [x, y] = this.grid.nearestFree(at[0], at[1])!;
     const [gx, gy] = this.layout.hotspots.gate;
     const bed = this.grid.nearestFree(gx + ((i % 5) - 2) * 18, gy + 10) ?? [x, y];
@@ -161,8 +166,31 @@ export class DaycareScene extends Phaser.Scene {
     }
   }
 
+  private showBreedingEvents(events: BreedingEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === "egg") {
+        playSfx("yum");
+        this.bus.emit("toast", `${ev.parents[0]} and ${ev.parents[1]} have been inseparable... there is a new egg in the nursery!`);
+      } else {
+        const [gx, gy] = this.layout.hotspots.gate;
+        const baby = this.care.daemons.find((d) => d.id === ev.daemonId);
+        if (baby && !this.entities.some((e) => e.daemon === baby)) this.spawnEntity(baby, [gx + 20, gy + 30]).float("🥚", "#fff4a8");
+        playSfx("yum");
+        this.bus.emit("toast", `An egg hatched: say hello to ${ev.name} the ${SPECIES[ev.speciesId].name}!`);
+      }
+    }
+  }
+
   private handleEconomy(c: Command): void {
-    if (c.type === "acceptOffer") {
+    if (c.type === "breed") {
+      const r = breedSupervised(this.care, c.a, c.b, Date.now(), Math.random, this.bookingScale);
+      playSfx(r.ok ? "yum" : "no");
+      this.bus.emit("toast", r.message);
+    } else if (c.type === "warmEgg") {
+      const r = warmEgg(this.care, c.eggId, Date.now(), this.bookingScale);
+      playSfx(r.ok ? "pet" : "no");
+      this.bus.emit("toast", r.message);
+    } else if (c.type === "acceptOffer") {
       const r = acceptOffer(this.care, c.offerId, Date.now());
       if (!r.ok) {
         playSfx("no");
@@ -192,7 +220,7 @@ export class DaycareScene extends Phaser.Scene {
   }
 
   private handle(c: Command): void {
-    if (c.type === "acceptOffer" || c.type === "declineOffer" || c.type === "buyFood") return this.handleEconomy(c);
+    if ("eggId" in c || "offerId" in c || c.type === "buyFood" || c.type === "breed") return this.handleEconomy(c);
     const e = this.entities.find((en) => en.daemon.id === c.id);
     if (!e) return;
     const d = e.daemon;
@@ -285,15 +313,48 @@ export class DaycareScene extends Phaser.Scene {
     // completed guests have already left the roster; drop their sprites
     for (const e of [...this.entities]) if (!this.care.daemons.includes(e.daemon)) this.removeEntity(e.daemon.id);
     if (broke) this.bus.emit("toast", "A neighbour dropped by with a few coins for supplies.");
-    if (events.length || broke) {
+    const nursery = this.tickNursery(now);
+    if (events.length || broke || nursery.length) {
       this.showBookingEvents(events);
+      this.showBreedingEvents(nursery);
       this.emitState();
       this.markChanged();
     }
   }
 
+  /** residents that spend time near each other bond; bonded pairs may start a family; eggs hatch */
+  private tickNursery(now: number): BreedingEvent[] {
+    const scale = this.bookingScale;
+    const awake = this.entities.filter((e) => isResident(e.daemon) && !e.isSleeping);
+    for (let i = 0; i < awake.length; i++) {
+      for (let j = i + 1; j < awake.length; j++) {
+        if (Math.hypot(awake[i].x - awake[j].x, awake[i].y - awake[j].y) < BREEDING.nearPx) addBond(this.care, awake[i].daemon.id, awake[j].daemon.id, scale);
+      }
+    }
+    const rng = Math.random;
+    return [...naturalBreeding(this.care, now, scale / 3600, rng, scale), ...hatchDueEggs(this.care, now, rng)];
+  }
+
   private markChanged(): void {
     this.bus.emit("changed", undefined);
+  }
+
+  private pairViews(): StateSnapshot["pairs"] {
+    const res = this.care.daemons.filter(isResident);
+    const now = Date.now();
+    const out: StateSnapshot["pairs"] = [];
+    for (let i = 0; i < res.length; i++) {
+      for (let j = i + 1; j < res.length; j++) {
+        const [a, b] = [res[i], res[j]];
+        const el = eligibility(this.care, a, b, now);
+        out.push({
+          a: a.id, b: b.id, aName: a.name, bName: b.name, ok: el.ok, reason: el.reason,
+          chance: Math.round(successChance(a, b) * 100),
+          bondPct: Math.min(100, Math.round((bondSeconds(this.care, a.id, b.id) / BREEDING.bondNeeded) * 100)),
+        });
+      }
+    }
+    return out;
   }
 
   private emitState(): void {
@@ -307,6 +368,14 @@ export class DaycareScene extends Phaser.Scene {
         const d = this.care.daemons.find((x) => x.id === b.daemonId);
         return { id: b.id, daemonId: b.daemonId, name: d?.name ?? "?", speciesId: d?.speciesId ?? "borkchoy", trainer: b.trainer, endAt: b.endAt, reward: b.baseReward };
       }),
+      eggs: this.care.eggs.map((e) => ({
+        id: e.id,
+        parents: e.parentIds.map((id) => this.care.daemons.find((d) => d.id === id)?.name ?? "?") as [string, string],
+        createdAt: e.createdAt,
+        hatchAt: e.hatchAt,
+        nextWarmAt: e.nextWarmAt,
+      })),
+      pairs: this.pairViews(),
       roster: this.care.daemons.map((d) => ({
         id: d.id,
         name: d.name,
@@ -315,6 +384,8 @@ export class DaycareScene extends Phaser.Scene {
         owner: d.ownership.kind === "guest" ? d.ownership.owner : undefined,
         ageDays: d.ageDays,
         personality: d.personality,
+        adult: isAdult(d),
+        parentNames: d.parentIds?.map((id) => this.care.daemons.find((x) => x.id === id)?.name ?? "a Daemon that has since moved on"),
       })),
     };
     this.bus.emit("state", snap);

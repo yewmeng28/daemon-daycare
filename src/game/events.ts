@@ -28,8 +28,11 @@ export interface StateSnapshot {
   reputation: number;
   offers: Offer[];
   bookings: BookingView[];
+  eggs: { id: string; parents: [string, string]; createdAt: number; hatchAt: number; nextWarmAt: number }[];
+  /** every pair of residents with what breeding them would take (shown in the nursery) */
+  pairs: { a: string; b: string; aName: string; bName: string; ok: boolean; reason: string; chance: number; bondPct: number }[];
   /** daemons currently in the daycare (the roster can change when guests come and go) */
-  roster: { id: string; name: string; speciesId: SpeciesId; ownership: "resident" | "guest"; owner?: string; ageDays: number; personality: string[] }[];
+  roster: { id: string; name: string; speciesId: SpeciesId; ownership: "resident" | "guest"; owner?: string; ageDays: number; personality: string[]; adult: boolean; parentNames?: string[] }[];
 }
 
 export type Command =
@@ -40,7 +43,9 @@ export type Command =
   | { type: "wake"; id: string }
   | { type: "acceptOffer"; offerId: string }
   | { type: "declineOffer"; offerId: string }
-  | { type: "buyFood"; food: FoodId };
+  | { type: "buyFood"; food: FoodId }
+  | { type: "breed"; a: string; b: string }
+  | { type: "warmEgg"; eggId: string };
 
 /** The only channel between Phaser and React. Phaser emits state; React emits commands. */
 export interface GameEvents {

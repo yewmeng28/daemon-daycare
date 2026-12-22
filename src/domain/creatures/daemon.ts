@@ -21,6 +21,13 @@ export interface Daemon {
   needs: Needs;
   affection: number;
   status: "active" | "sleeping";
+  /** epoch ms before which it cannot breed again */
+  breedReadyAt: number;
+  /** recorded for anything born in the daycare */
+  parentIds?: string[];
+  bornAt?: number;
+  /** cosmetic colour variation (Phaser tint) */
+  tint?: number;
 }
 
 export const NEED_LABELS: Record<keyof Needs, string> = {
@@ -42,6 +49,7 @@ export function createDaemon(id: string, name: string, speciesId: SpeciesId, own
     needs: { hunger: 80, happiness: 70, energy: 90, cleanliness: 85, health: 100 },
     affection: 0,
     status: "active",
+    breedReadyAt: 0,
   };
 }
 

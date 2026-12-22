@@ -159,7 +159,7 @@ describe("save v2", () => {
       },
     };
     const out = migrate(v1 as never);
-    expect(out.version).toBe(2);
+    expect(out.version).toBe(3);
     const s = parseSave(JSON.stringify(v1));
     expect(s.daemons[0].ownership).toEqual({ kind: "resident" });
     expect(s.coins).toBe(100);

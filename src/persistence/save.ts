@@ -4,6 +4,7 @@ import { FOOD_IDS, createStarterInventory, type Inventory } from "../domain/care
 import { clampNeeds } from "../domain/care/needs";
 import type { CareState } from "../domain/care/state";
 import type { Booking, Offer } from "../domain/bookings/bookings";
+import type { Egg } from "../domain/breeding/breeding";
 import { SaveError } from "./errors";
 import { CURRENT_SAVE_VERSION, migrate } from "./migrations";
 
@@ -42,6 +43,10 @@ function readDaemon(raw: unknown): Daemon {
   base.affection = Math.min(100, Math.max(0, num(raw.affection, 0)));
   base.ageDays = Math.max(0, num(raw.ageDays, 1));
   base.status = raw.status === "sleeping" ? "sleeping" : "active";
+  base.breedReadyAt = num(raw.breedReadyAt, 0);
+  if (Array.isArray(raw.parentIds) && raw.parentIds.every((p) => typeof p === "string")) base.parentIds = raw.parentIds as string[];
+  if (typeof raw.bornAt === "number" && Number.isFinite(raw.bornAt)) base.bornAt = raw.bornAt;
+  if (typeof raw.tint === "number" && Number.isFinite(raw.tint)) base.tint = raw.tint;
   if (Array.isArray(raw.personality) && raw.personality.every((p) => typeof p === "string")) base.personality = raw.personality as string[];
   return base;
 }
@@ -61,6 +66,13 @@ function readState(raw: unknown): CareState {
   const offers = (Array.isArray(raw.offers) ? raw.offers : []).filter(
     (o): o is Offer => isObj(o) && typeof o.id === "string" && typeof o.speciesId === "string" && o.speciesId in SPECIES && Number.isFinite(o.durationMs),
   );
+  const eggs = (Array.isArray(raw.eggs) ? raw.eggs : []).filter(
+    (e): e is Egg =>
+      isObj(e) && typeof e.id === "string" && Array.isArray(e.parentIds) && e.parentIds.length === 2 && typeof e.speciesId === "string" &&
+      e.speciesId in SPECIES && Number.isFinite(e.hatchAt) && Number.isFinite(e.incubationMs) && Array.isArray(e.personality),
+  );
+  const bonds: Record<string, number> = {};
+  if (isObj(raw.bonds)) for (const [k, v] of Object.entries(raw.bonds)) if (typeof v === "number" && Number.isFinite(v) && v >= 0) bonds[k] = v;
   const now = Date.now();
   return {
     daemons,
@@ -73,6 +85,8 @@ function readState(raw: unknown): CareState {
     nextOfferAt: num(raw.nextOfferAt, now),
     nextId: Math.max(1, Math.floor(num(raw.nextId, 1))),
     completedBookings: Math.max(0, Math.floor(num(raw.completedBookings, 0))),
+    eggs,
+    bonds,
   };
 }
 

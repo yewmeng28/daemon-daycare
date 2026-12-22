@@ -15,6 +15,7 @@ declare global {
 const open = async (page: Page, query = "") => {
   await page.goto(`/?debug${query}`);
   await page.waitForFunction(() => window.__daycare?.daemons().length === 3);
+  await expect(page.getByTestId("coins")).toHaveText(/\d/); // first state snapshot arrived: layout is final
 };
 
 /** tap a daemon by its current world position, mapped to screen pixels */
@@ -129,4 +130,18 @@ test("12: the shop sells food for coins", async ({ page }) => {
   await page.getByRole("button", { name: "Buy Sweet Berry" }).click();
   await expect.poll(async () => Number(await page.getByTestId("coins").innerText())).toBe(before - 5);
   await expect(page.getByText("In stock: 6").first()).toBeVisible();
+});
+
+test("13: two residents can be bred, the egg incubates and hatches a baby with recorded parents", async ({ page }) => {
+  await open(page, "&bookingSpeed=3600"); // 4 h incubation becomes ~4 s
+  // residents start at ages 9-15 days, so they are adults; Pak (borkchoy) and Ember (salamber) are compatible
+  await page.getByRole("button", { name: /^Nursery/ }).click();
+  const breed = page.getByRole("button", { name: "Breed Pak and Ember" });
+  // the success roll can fail (that is the design), so retry until an egg exists
+  await expect(async () => {
+    if (await breed.isEnabled()) await breed.click();
+    await expect(page.getByRole("progressbar", { name: "Incubation" })).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => window.__daycare.daemons().length), { timeout: 20_000 }).toBe(4);
+  await expect(page.getByText(/An egg hatched/)).toBeVisible();
 });
