@@ -6,7 +6,7 @@ import { loadGame, type BootResult } from "../persistence/boot";
 import { SaveError } from "../persistence/errors";
 import { reputationLevel } from "../domain/bookings/bookings";
 import { ProfilePanel } from "./ProfilePanel";
-import { BookingsPanel, NurseryPanel, ShopPanel } from "./Panels";
+import { BookingsPanel, JournalPanel, NurseryPanel, ShopPanel } from "./Panels";
 
 const store = new IndexedDbStore();
 
@@ -36,7 +36,7 @@ function Game({ boot }: { boot: BootResult }) {
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const gm = useMemo(() => new GameManager(boot.care, store), [boot]);
-  const [panel, setPanel] = useState<"bookings" | "shop" | "nursery" | null>(null);
+  const [panel, setPanel] = useState<"bookings" | "shop" | "nursery" | "journal" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [snap, setSnap] = useState<StateSnapshot | null>(null);
   const [toast, setToast] = useState<string | null>(boot.notice ?? null);
@@ -94,6 +94,7 @@ function Game({ boot }: { boot: BootResult }) {
           <button onClick={() => setPanel(panel === "nursery" ? null : "nursery")}>
             Nursery{snap && snap.eggs.length > 0 ? ` (${snap.eggs.length})` : ""}
           </button>
+          <button onClick={() => setPanel(panel === "journal" ? null : "journal")}>Journal</button>
           <button onClick={() => setPanel(panel === "shop" ? null : "shop")}>Shop</button>
         </nav>
         <nav className="menu" aria-label="Save">
@@ -108,6 +109,7 @@ function Game({ boot }: { boot: BootResult }) {
         {toast && <div className="toast">{toast}</div>}
         {snap && panel === "bookings" && <BookingsPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
         {snap && panel === "nursery" && <NurseryPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
+        {snap && panel === "journal" && <JournalPanel snap={snap} onClose={() => setPanel(null)} />}
         {snap && panel === "shop" && <ShopPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
         {daemon && view && snap && !panel && (
           <ProfilePanel

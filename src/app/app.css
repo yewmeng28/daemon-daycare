@@ -54,3 +54,9 @@ body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: 
   .menu { gap: 4px; flex-wrap: wrap; }
   .menu button { padding: 3px 6px; font-size: 11px; }
 }
+.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.dexcell { display: flex; flex-direction: column; align-items: center; background: #fff6df; border: 2px solid #d7c196; border-radius: 6px; padding: 4px; }
+.dexcell .portrait { image-rendering: pixelated; transform: scale(.7); transform-origin: center; margin: -10px 0; }
+.dexcell.unseen .portrait { filter: brightness(0); opacity: .25; }
+.dexcell small { font-size: 11px; } .dexcell .el { opacity: .6; text-transform: capitalize; }
+.notes { margin: 0; padding-left: 4px; list-style: none; font-size: 12px; } .notes li { margin: 3px 0; }

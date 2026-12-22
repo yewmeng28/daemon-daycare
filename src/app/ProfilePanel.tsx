@@ -31,6 +31,10 @@ export function ProfilePanel({ daemon, booking, view, inventory, onCommand, onCl
         {sp.name} · {sp.element} · {owner}
       </p>
       <dl>
+        <dt>Form</dt>
+        <dd>
+          {daemon.formName} (stage {daemon.stage}/3)
+        </dd>
         <dt>Activity</dt>
         <dd>{view.activity}</dd>
         {booking && (
@@ -47,6 +51,21 @@ export function ProfilePanel({ daemon, booking, view, inventory, onCommand, onCl
           <>
             <dt>Parents</dt>
             <dd>{daemon.parentNames.join(" & ")}</dd>
+          </>
+        )}
+        {daemon.ownership === "resident" && (
+          <>
+            <dt>Bond</dt>
+            <dd>
+              Lv {daemon.bondLevel}
+              {daemon.petsToNext !== null ? ` · ${daemon.petsToNext} more pets to evolve` : " · fully evolved"}
+            </dd>
+          </>
+        )}
+        {daemon.friends.length > 0 && (
+          <>
+            <dt>Friends</dt>
+            <dd>{daemon.friends.map((f) => `${f.name}${f.level === 2 ? " ♥" : ""}`).join(", ")}</dd>
           </>
         )}
         <dt>Personality</dt>
@@ -69,6 +88,7 @@ export function ProfilePanel({ daemon, booking, view, inventory, onCommand, onCl
       </div>
       <div className="actions">
         <button onClick={() => onCommand({ type: "pet", id })}>Pet</button>
+        <button onClick={() => onCommand({ type: "play", id })}>Play</button>
         <button onClick={() => onCommand({ type: "groom", id })}>Groom</button>
         {asleep ? (
           <button onClick={() => onCommand({ type: "wake", id })}>Wake</button>

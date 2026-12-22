@@ -21,6 +21,8 @@ export interface Daemon {
   needs: Needs;
   affection: number;
   status: "active" | "sleeping";
+  /** how many times it has been petted (drives bond level and evolution) */
+  pets: number;
   /** epoch ms before which it cannot breed again */
   breedReadyAt: number;
   /** recorded for anything born in the daycare */
@@ -50,6 +52,7 @@ export function createDaemon(id: string, name: string, speciesId: SpeciesId, own
     affection: 0,
     status: "active",
     breedReadyAt: 0,
+    pets: 0,
   };
 }
 

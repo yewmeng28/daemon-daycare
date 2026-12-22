@@ -97,13 +97,16 @@ describe("feeding", () => {
 describe("petting and grooming", () => {
   it("petting raises happiness and affection", () => {
     const d = mk();
+    d.personality = []; // no personality: neutral reactions
     d.needs.happiness = 50;
     pet(d);
     expect(d.needs.happiness).toBe(56);
     expect(d.affection).toBe(3);
+    expect(d.pets).toBe(1);
   });
   it("petting a neglected daemon gives less affection", () => {
     const d = mk();
+    d.personality = [];
     d.needs.hunger = 5;
     pet(d);
     expect(d.affection).toBe(1.5);

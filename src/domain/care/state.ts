@@ -1,6 +1,7 @@
 import { createStarterRoster, type Daemon } from "../creatures/daemon";
 import type { Booking, Offer } from "../bookings/bookings";
 import type { Egg } from "../breeding/breeding";
+import { createJournal, type Journal } from "../journal/journal";
 import { createStarterInventory, type Inventory } from "./food";
 
 /** Everything the game mutates. Owned by the game, never by React or Phaser objects. */
@@ -23,6 +24,8 @@ export interface CareState {
   eggs: Egg[];
   /** seconds each pair of residents has spent close together (key: sorted ids joined by |) */
   bonds: Record<string, number>;
+  journal: Journal;
+  nextEventAt: number;
 }
 
 export const STARTING_COINS = 100;
@@ -41,5 +44,7 @@ export function createCareState(now = Date.now()): CareState {
     completedBookings: 0,
     eggs: [],
     bonds: {},
+    journal: createJournal(),
+    nextEventAt: now + 30 * 60_000,
   };
 }

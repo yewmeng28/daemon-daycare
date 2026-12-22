@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { SPECIES } from "../../domain/creatures/species";
-import { feed, canFeed, groom, pet } from "../../domain/care/actions";
+import { feed, canFeed, groom, pet, play } from "../../domain/care/actions";
 import { FOODS } from "../../domain/care/food";
 import { createCareState, type CareState } from "../../domain/care/state";
 import { isRested } from "../../domain/care/needs";
@@ -9,6 +9,12 @@ import { acceptOffer, advanceBookings, declineOffer, type BookingEvent } from ".
 import { buyFood, rescueIfBroke } from "../../domain/economy/shop";
 import type { Daemon } from "../../domain/creatures/daemon";
 import { bookingTimeScale } from "../../utils/params";
+import { bondLevel, formOf, petsToNextStage, stageOf, type Stage } from "../../domain/creatures/evolution";
+import { SPECIES as SPECIES_TABLE } from "../../domain/creatures/species";
+import { COMPANY_HAPPINESS_PER_HOUR, REL_NAMES, friendsOf, relationshipOf } from "../../domain/relationships/relationships";
+import { discoverForms, logEntry, noteEvolution } from "../../domain/journal/journal";
+import { maybeTriggerEvent } from "../../domain/events/events";
+import { clampNeeds } from "../../domain/care/needs";
 import {
   BREEDING, addBond, bondSeconds, breedSupervised, eligibility, hatchDueEggs, isAdult, isResident, naturalBreeding, successChance, warmEgg,
   type BreedingEvent,
@@ -72,6 +78,7 @@ export class DaycareScene extends Phaser.Scene {
     this.buildProps();
     this.buildHotspots();
     this.shimmer = this.add.graphics().setDepth(0);
+    discoverForms(this.care, Date.now()); // everyone present at the start counts as met
     this.spawnDaemons();
     // test hook: ?hour=22 forces the time of day (day/night lighting)
     const hourParam = new URLSearchParams(window.location.search).get("hour");
@@ -140,7 +147,12 @@ export class DaycareScene extends Phaser.Scene {
     const [x, y] = this.grid.nearestFree(at[0], at[1])!;
     const [gx, gy] = this.layout.hotspots.gate;
     const bed = this.grid.nearestFree(gx + ((i % 5) - 2) * 18, gy + 10) ?? [x, y];
-    const e = new DaemonEntity(this, d, x, y, this.grid, Math.random, bed, this.timeScale, (en) => this.tapDaemon(en));
+    const e = new DaemonEntity(
+      this, d, x, y, this.grid, Math.random, bed, this.timeScale,
+      (en) => this.tapDaemon(en),
+      (en) => this.companyFor(en),
+      (en, from, to) => this.onEvolved(en, from, to),
+    );
     this.entities.push(e);
     return e;
   }
@@ -210,6 +222,26 @@ export class DaycareScene extends Phaser.Scene {
     this.markChanged();
   }
 
+  /** a spot next to a friend (closest friends first), if it has one in the daycare */
+  private companyFor(e: DaemonEntity): [number, number] | null {
+    for (const f of friendsOf(this.care, e.daemon.id)) {
+      const other = this.entities.find((en) => en.daemon.id === f.id);
+      if (!other) continue;
+      return this.grid.nearestFree(other.x + (Math.random() - 0.5) * 40, other.y + 10 + Math.random() * 10);
+    }
+    return null;
+  }
+
+  private onEvolved(e: DaemonEntity, from: Stage, to: Stage): void {
+    const forms = SPECIES_TABLE[e.daemon.speciesId].forms;
+    noteEvolution(this.care, e.daemon.name, forms[from - 1].name, forms[to - 1].name, Date.now());
+    discoverForms(this.care, Date.now());
+    playSfx("yum");
+    this.bus.emit("toast", `${e.daemon.name} evolved into ${forms[to - 1].name}!`);
+    this.emitState();
+    this.markChanged();
+  }
+
   /** first tap selects; tapping the selected daemon again pets it */
   private tapDaemon(e: DaemonEntity): void {
     if (this.selected === e) this.handle({ type: "pet", id: e.daemon.id });
@@ -241,7 +273,15 @@ export class DaycareScene extends Phaser.Scene {
       return refuse(`${d.name} is asleep. Wake them first.`);
     } else if (c.type === "pet") {
       const r = pet(d);
+      this.care.journal.stats.petsGiven += 1;
       e.petFx();
+      playSfx("pet");
+      this.bus.emit("toast", r.message);
+    } else if (c.type === "play") {
+      if (!e.isFree) return refuse(`${d.name} is busy.`);
+      const r = play(d);
+      if (!r.ok) return refuse(r.message);
+      e.playFx();
       playSfx("pet");
       this.bus.emit("toast", r.message);
     } else if (c.type === "groom") {
@@ -325,11 +365,29 @@ export class DaycareScene extends Phaser.Scene {
   /** residents that spend time near each other bond; bonded pairs may start a family; eggs hatch */
   private tickNursery(now: number): BreedingEvent[] {
     const scale = this.bookingScale;
-    const awake = this.entities.filter((e) => isResident(e.daemon) && !e.isSleeping);
+    const awake = this.entities.filter((e) => !e.isSleeping);
     for (let i = 0; i < awake.length; i++) {
       for (let j = i + 1; j < awake.length; j++) {
-        if (Math.hypot(awake[i].x - awake[j].x, awake[i].y - awake[j].y) < BREEDING.nearPx) addBond(this.care, awake[i].daemon.id, awake[j].daemon.id, scale);
+        const [a, b] = [awake[i].daemon, awake[j].daemon];
+        if (Math.hypot(awake[i].x - awake[j].x, awake[i].y - awake[j].y) >= BREEDING.nearPx) continue;
+        const before = relationshipOf(this.care, a.id, b.id);
+        addBond(this.care, a.id, b.id, scale);
+        const after = relationshipOf(this.care, a.id, b.id);
+        // time with a friend is good for the mood
+        for (const d of [a, b]) {
+          if (after > 0) d.needs = clampNeeds({ ...d.needs, happiness: d.needs.happiness + (COMPANY_HAPPINESS_PER_HOUR / 3600) * scale });
+        }
+        if (after > before) {
+          logEntry(this.care, "friendship", `${a.name} and ${b.name} became ${REL_NAMES[after].toLowerCase()}.`, now);
+          this.bus.emit("toast", `${a.name} and ${b.name} are now ${REL_NAMES[after].toLowerCase()}!`);
+        }
       }
+    }
+    for (const name of discoverForms(this.care, now)) this.bus.emit("toast", `Journal: discovered ${name}!`);
+    const notice = maybeTriggerEvent(this.care, now, Math.random, scale);
+    if (notice) {
+      this.bus.emit("toast", `${notice.title}: ${notice.text}`);
+      playSfx("yum");
     }
     const rng = Math.random;
     return [...naturalBreeding(this.care, now, scale / 3600, rng, scale), ...hatchDueEggs(this.care, now, rng)];
@@ -376,6 +434,7 @@ export class DaycareScene extends Phaser.Scene {
         nextWarmAt: e.nextWarmAt,
       })),
       pairs: this.pairViews(),
+      journal: { discovered: Object.keys(this.care.journal.discovered), entries: this.care.journal.entries.slice(-30), stats: { ...this.care.journal.stats } },
       roster: this.care.daemons.map((d) => ({
         id: d.id,
         name: d.name,
@@ -385,6 +444,14 @@ export class DaycareScene extends Phaser.Scene {
         ageDays: d.ageDays,
         personality: d.personality,
         adult: isAdult(d),
+        formName: formOf(d).name,
+        stage: stageOf(d),
+        bondLevel: bondLevel(d.pets),
+        petsToNext: petsToNextStage(d),
+        friends: friendsOf(this.care, d.id).flatMap((f) => {
+          const other = this.care.daemons.find((x) => x.id === f.id);
+          return other ? [{ name: other.name, level: f.level as 1 | 2 }] : [];
+        }),
         parentNames: d.parentIds?.map((id) => this.care.daemons.find((x) => x.id === id)?.name ?? "a Daemon that has since moved on"),
       })),
     };

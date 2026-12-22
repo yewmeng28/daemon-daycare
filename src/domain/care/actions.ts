@@ -1,5 +1,6 @@
 import type { Daemon } from "../creatures/daemon";
 import { SPECIES } from "../creatures/species";
+import { behaviourOf } from "../creatures/personality";
 import { FOODS, consumeItem, type FoodId, type Inventory } from "./food";
 import { clamp, clampNeeds, neglectCount } from "./needs";
 
@@ -60,7 +61,8 @@ export function feed(daemon: Daemon, inv: Inventory, food: FoodId): ActionResult
 export function pet(daemon: Daemon): ActionResult {
   const neglected = neglectCount(daemon.needs, false) > 0;
   daemon.needs = clampNeeds({ ...daemon.needs, happiness: daemon.needs.happiness + 6 });
-  daemon.affection = clamp(daemon.affection + (neglected ? 1.5 : 3));
+  daemon.affection = clamp(daemon.affection + (neglected ? 1.5 : 3) * behaviourOf(daemon.personality).petMul);
+  daemon.pets += 1;
   return { ok: true, message: `${daemon.name} enjoys the pets.` };
 }
 
@@ -73,4 +75,18 @@ export function groom(daemon: Daemon): ActionResult {
   });
   daemon.affection = clamp(daemon.affection + 1);
   return { ok: true, message: `${daemon.name} is sparkling clean.` };
+}
+
+/** Playing: a happy, affectionate, slightly tiring activity. Playful and energetic daemons enjoy it most. */
+export function play(daemon: Daemon): ActionResult {
+  if (daemon.needs.energy < 15) return { ok: false, message: `${daemon.name} is too tired to play.` };
+  if (daemon.needs.hunger < 15) return { ok: false, message: `${daemon.name} is too hungry to play.` };
+  daemon.needs = clampNeeds({
+    ...daemon.needs,
+    happiness: daemon.needs.happiness + 8 * behaviourOf(daemon.personality).playMul,
+    energy: daemon.needs.energy - 8,
+    hunger: daemon.needs.hunger - 3,
+  });
+  daemon.affection = clamp(daemon.affection + 2);
+  return { ok: true, message: `${daemon.name} had a wonderful time playing.` };
 }

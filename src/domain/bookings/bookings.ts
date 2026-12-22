@@ -2,6 +2,8 @@ import { createDaemon, type Daemon } from "../creatures/daemon";
 import { SPECIES_IDS, type SpeciesId } from "../creatures/species";
 import type { Rng } from "../creatures/wander";
 import type { CareState } from "../care/state";
+import { dropBondsOf } from "../relationships/relationships";
+import { logEntry } from "../journal/journal";
 import { GUEST_NAMES, TRAINERS } from "./trainers";
 
 const MIN = 60_000;
@@ -127,6 +129,9 @@ export function completeDueBookings(s: CareState, now: number): BookingEvent[] {
     s.coins += reward;
     s.completedBookings += 1;
     s.daemons = s.daemons.filter((d) => d.id !== guest.id);
+    dropBondsOf(s, guest.id);
+    logEntry(s, "booking", `${guest.name} went home with ${b.trainer} (${stars} star${stars > 1 ? "s" : ""}, +${reward} coins).`, now);
+    if (s.completedBookings % 5 === 0) logEntry(s, "milestone", `${s.completedBookings} guests cared for!`, now);
     events.push({ type: "completed", name: guest.name, trainer: b.trainer, stars, reward, reputation: s.reputation - before });
   }
   return events;

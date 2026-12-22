@@ -145,3 +145,24 @@ test("13: two residents can be bred, the egg incubates and hatches a baby with r
   await expect.poll(() => page.evaluate(() => window.__daycare.daemons().length), { timeout: 20_000 }).toBe(4);
   await expect(page.getByText(/An egg hatched/)).toBeVisible();
 });
+
+test("14: petting a daemon 20 times evolves it into its next form", async ({ page }) => {
+  await open(page, "&select=d1");
+  await expect(page.getByText("Borkchoy (stage 1/3)")).toBeVisible();
+  const pet = page.getByRole("button", { name: "Pet" });
+  for (let i = 0; i < 20; i++) await pet.click();
+  await expect(page.getByText("Barkale (stage 2/3)")).toBeVisible();
+  await expect(page.getByText(/Pak evolved into Barkale/)).toBeVisible();
+  await page.getByRole("button", { name: "Journal" }).click();
+  await expect(page.getByText(/Pak evolved from Borkchoy into Barkale/)).toBeVisible();
+  await expect(page.getByText(/Discovered 4\/9 forms/)).toBeVisible();
+});
+
+test("15: the journal lists the discovered forms and play is an activity", async ({ page }) => {
+  await open(page, "&select=d1");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(page.getByText("had a wonderful time playing")).toBeVisible();
+  await page.getByRole("button", { name: "Journal" }).click();
+  await expect(page.getByText(/Discovered 3\/9 forms/)).toBeVisible();
+  await expect(page.getByText("Discovered Borkchoy!")).toBeVisible();
+});

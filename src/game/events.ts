@@ -1,6 +1,7 @@
 import type { Needs } from "../domain/creatures/daemon";
 import type { FoodId, Inventory } from "../domain/care/food";
 import type { Offer } from "../domain/bookings/bookings";
+import type { JournalEntry } from "../domain/journal/journal";
 import type { SpeciesId } from "../domain/creatures/species";
 
 /** What React needs to draw a daemon: a plain copy, never a live game object. */
@@ -32,7 +33,20 @@ export interface StateSnapshot {
   /** every pair of residents with what breeding them would take (shown in the nursery) */
   pairs: { a: string; b: string; aName: string; bName: string; ok: boolean; reason: string; chance: number; bondPct: number }[];
   /** daemons currently in the daycare (the roster can change when guests come and go) */
-  roster: { id: string; name: string; speciesId: SpeciesId; ownership: "resident" | "guest"; owner?: string; ageDays: number; personality: string[]; adult: boolean; parentNames?: string[] }[];
+  roster: { id: string; name: string; speciesId: SpeciesId; ownership: "resident" | "guest"; owner?: string; ageDays: number; personality: string[]; adult: boolean;
+    parentNames?: string[];
+    formName: string;
+    stage: 1 | 2 | 3;
+    bondLevel: number;
+    petsToNext: number | null;
+    friends: { name: string; level: 1 | 2 }[];
+  }[];
+  journal: {
+    /** form art keys the player has met */
+    discovered: string[];
+    entries: JournalEntry[];
+    stats: { eggsHatched: number; evolutions: number; petsGiven: number; eventsSeen: number };
+  };
 }
 
 export type Command =
@@ -41,6 +55,7 @@ export type Command =
   | { type: "groom"; id: string }
   | { type: "sleep"; id: string }
   | { type: "wake"; id: string }
+  | { type: "play"; id: string }
   | { type: "acceptOffer"; offerId: string }
   | { type: "declineOffer"; offerId: string }
   | { type: "buyFood"; food: FoodId }

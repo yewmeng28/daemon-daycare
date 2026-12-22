@@ -5,6 +5,8 @@ import { clampNeeds } from "../domain/care/needs";
 import type { CareState } from "../domain/care/state";
 import type { Booking, Offer } from "../domain/bookings/bookings";
 import type { Egg } from "../domain/breeding/breeding";
+import { createJournal, type Journal, type JournalKind } from "../domain/journal/journal";
+import { ALL_FORMS } from "../domain/creatures/species";
 import { SaveError } from "./errors";
 import { CURRENT_SAVE_VERSION, migrate } from "./migrations";
 
@@ -44,11 +46,30 @@ function readDaemon(raw: unknown): Daemon {
   base.ageDays = Math.max(0, num(raw.ageDays, 1));
   base.status = raw.status === "sleeping" ? "sleeping" : "active";
   base.breedReadyAt = num(raw.breedReadyAt, 0);
+  base.pets = Math.max(0, Math.floor(num(raw.pets, 0)));
   if (Array.isArray(raw.parentIds) && raw.parentIds.every((p) => typeof p === "string")) base.parentIds = raw.parentIds as string[];
   if (typeof raw.bornAt === "number" && Number.isFinite(raw.bornAt)) base.bornAt = raw.bornAt;
   if (typeof raw.tint === "number" && Number.isFinite(raw.tint)) base.tint = raw.tint;
   if (Array.isArray(raw.personality) && raw.personality.every((p) => typeof p === "string")) base.personality = raw.personality as string[];
   return base;
+}
+
+const KINDS: JournalKind[] = ["discovery", "hatch", "evolution", "booking", "friendship", "event", "milestone"];
+
+function readJournal(raw: unknown): Journal {
+  const j = createJournal();
+  if (!isObj(raw)) return j;
+  const known = new Set(ALL_FORMS.map((f) => f.form.art));
+  if (isObj(raw.discovered)) for (const [k, v] of Object.entries(raw.discovered)) if (known.has(k) && typeof v === "number" && Number.isFinite(v)) j.discovered[k] = v;
+  if (Array.isArray(raw.entries)) {
+    for (const e of raw.entries) {
+      if (isObj(e) && typeof e.text === "string" && Number.isFinite(e.at) && KINDS.includes(e.kind as JournalKind)) j.entries.push({ at: e.at as number, kind: e.kind as JournalKind, text: e.text });
+    }
+  }
+  if (isObj(raw.stats)) {
+    for (const k of Object.keys(j.stats) as (keyof Journal["stats"])[]) j.stats[k] = Math.max(0, Math.floor(num(raw.stats[k], 0)));
+  }
+  return j;
 }
 
 function readState(raw: unknown): CareState {
@@ -73,6 +94,7 @@ function readState(raw: unknown): CareState {
   );
   const bonds: Record<string, number> = {};
   if (isObj(raw.bonds)) for (const [k, v] of Object.entries(raw.bonds)) if (typeof v === "number" && Number.isFinite(v) && v >= 0) bonds[k] = v;
+  const journal = readJournal(raw.journal);
   const now = Date.now();
   return {
     daemons,
@@ -87,6 +109,8 @@ function readState(raw: unknown): CareState {
     completedBookings: Math.max(0, Math.floor(num(raw.completedBookings, 0))),
     eggs,
     bonds,
+    journal,
+    nextEventAt: num(raw.nextEventAt, now + 30 * 60_000),
   };
 }
 

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { assetUrl } from "../../utils/assetUrl";
-import { SPECIES_IDS, SPECIES } from "../../domain/creatures/species";
+import { ALL_FORMS } from "../../domain/creatures/species";
 
 interface AnimMeta {
   frames: number;
@@ -28,22 +28,22 @@ export class PreloadScene extends Phaser.Scene {
   create(): void {
     // second pass: sprite sheets need the frame sizes from anims.json
     const meta = this.cache.json.get("anims") as Record<string, Record<string, AnimMeta>>;
-    for (const id of SPECIES_IDS) {
+    for (const { form } of ALL_FORMS) {
       for (const name of ANIM_NAMES) {
-        const m = meta[SPECIES[id].art][name];
-        this.load.spritesheet(`${id}_${name}`, assetUrl(`assets/anim/${SPECIES[id].art}_${name}.png`), {
+        const m = meta[form.art][name];
+        this.load.spritesheet(`${form.art}_${name}`, assetUrl(`assets/anim/${form.art}_${name}.png`), {
           frameWidth: m.size[0],
           frameHeight: m.size[1],
         });
       }
     }
     this.load.once("complete", () => {
-      for (const id of SPECIES_IDS) {
+      for (const { form } of ALL_FORMS) {
         for (const name of ANIM_NAMES) {
-          const m = meta[SPECIES[id].art][name];
+          const m = meta[form.art][name];
           this.anims.create({
-            key: `${id}_${name}`,
-            frames: this.anims.generateFrameNumbers(`${id}_${name}`, { start: 0, end: m.frames - 1 }),
+            key: `${form.art}_${name}`,
+            frames: this.anims.generateFrameNumbers(`${form.art}_${name}`, { start: 0, end: m.frames - 1 }),
             frameRate: m.fps,
             repeat: -1,
           });

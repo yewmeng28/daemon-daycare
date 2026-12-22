@@ -2,7 +2,8 @@ import { FOODS, FOOD_IDS } from "../domain/care/food";
 import { PRICES } from "../domain/economy/shop";
 import { BREEDING } from "../domain/breeding/breeding";
 import { REPUTATION_STEPS, maxGuests, reputationLevel, rewardMultiplier } from "../domain/bookings/bookings";
-import { SPECIES } from "../domain/creatures/species";
+import { ALL_FORMS, SPECIES } from "../domain/creatures/species";
+import { assetUrl } from "../utils/assetUrl";
 import { formatDuration } from "../domain/simulation/simulate";
 import type { Command, StateSnapshot } from "../game/events";
 
@@ -144,6 +145,55 @@ export function NurseryPanel({ snap, onCommand, onClose }: Props) {
         </div>
       ))}
       <p className="hint">Daemons that spend time close together build a bond (the bar). Bonded, happy pairs may start a family on their own.</p>
+    </section>
+  );
+}
+
+const KIND_ICON: Record<string, string> = { discovery: "🔎", hatch: "🥚", evolution: "✨", booking: "🧳", friendship: "💞", event: "🎉", milestone: "🏆" };
+
+export function JournalPanel({ snap, onClose }: Omit<Props, "onCommand">) {
+  const found = new Set(snap.journal.discovered);
+  const s = snap.journal.stats;
+  return (
+    <section className="modal" role="dialog" aria-label="Journal">
+      <button className="close" onClick={onClose} aria-label="Close journal">
+        ×
+      </button>
+      <h2>Daemon Journal</h2>
+      <p className="sub">
+        Discovered {found.size}/{ALL_FORMS.length} forms · {s.eggsHatched} eggs hatched · {s.evolutions} evolutions · {s.petsGiven} pets
+      </p>
+      <div className="dex">
+        {ALL_FORMS.map(({ form, speciesId, stage }) => {
+          const seen = found.has(form.art);
+          return (
+            <div className={`dexcell ${seen ? "seen" : "unseen"}`} key={form.art} title={seen ? form.name : "Not discovered yet"}>
+              <div
+                className="portrait"
+                style={{
+                  width: form.size[0],
+                  height: form.size[1],
+                  backgroundImage: `url(${assetUrl(`assets/anim/${form.art}_idle.png`)})`,
+                  backgroundPosition: "0 0",
+                }}
+              />
+              <small>{seen ? form.name : "???"}</small>
+              <small className="el">
+                {SPECIES[speciesId].element} · stage {stage}
+              </small>
+            </div>
+          );
+        })}
+      </div>
+      <h3>Notes</h3>
+      {snap.journal.entries.length === 0 && <p className="empty">Nothing yet. Go and make some memories.</p>}
+      <ul className="notes">
+        {[...snap.journal.entries].reverse().map((e, i) => (
+          <li key={`${e.at}-${i}`}>
+            {KIND_ICON[e.kind] ?? "•"} {e.text}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

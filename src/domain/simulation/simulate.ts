@@ -3,6 +3,8 @@ import { BALANCE, isRested, tickNeeds, wantsSleep } from "../care/needs";
 import type { CareState } from "../care/state";
 import { advanceBookings, type BookingEvent } from "../bookings/bookings";
 import { rescueIfBroke } from "../economy/shop";
+import { discoverForms } from "../journal/journal";
+import { maybeTriggerEvent, type GameEventNotice } from "../events/events";
 import { hatchDueEggs, naturalBreeding, type BreedingEvent } from "../breeding/breeding";
 
 export const MAX_OFFLINE_MS = 7 * 24 * 3600 * 1000;
@@ -18,6 +20,7 @@ export interface SimulationResult {
   events: SimEvent[];
   bookingEvents: BookingEvent[];
   breedingEvents: BreedingEvent[];
+  notices: GameEventNotice[];
   elapsedMs: number;
 }
 
@@ -65,7 +68,9 @@ export function simulateGame(state: CareState, now: number, timeScale = 1): Simu
     ...naturalBreeding(next, next.lastSimulatedAt, ms / 3_600_000, rng, timeScale),
     ...hatchDueEggs(next, next.lastSimulatedAt, rng),
   ];
-  return { state: next, events, bookingEvents, breedingEvents, elapsedMs: ms };
+  discoverForms(next, next.lastSimulatedAt);
+  const ev = maybeTriggerEvent(next, next.lastSimulatedAt, rng, timeScale);
+  return { state: next, events, bookingEvents, breedingEvents, notices: ev ? [ev] : [], elapsedMs: ms };
 }
 
 /** small deterministic PRNG (mulberry32) */

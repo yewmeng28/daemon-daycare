@@ -3,6 +3,7 @@ import { SPECIES } from "../creatures/species";
 import type { Rng } from "../creatures/wander";
 import type { CareState } from "../care/state";
 import { MAX_DAEMONS } from "../bookings/bookings";
+import { logEntry } from "../journal/journal";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -196,6 +197,9 @@ export function hatchDueEggs(s: CareState, now: number, rng: Rng): BreedingEvent
     baby.needs = { hunger: 70, happiness: 90, energy: 80, cleanliness: 100, health: 100 };
     s.daemons.push(baby);
     s.eggs = s.eggs.filter((e) => e.id !== egg.id);
+    s.journal.stats.eggsHatched += 1;
+    const parents = egg.parentIds.map((id) => s.daemons.find((d) => d.id === id)?.name ?? "a Daemon that has since moved on");
+    logEntry(s, "hatch", `${baby.name} hatched from ${parents[0]} and ${parents[1]}'s egg.`, now);
     events.push({ type: "hatched", name: baby.name, daemonId: baby.id, speciesId: baby.speciesId });
   }
   return events;

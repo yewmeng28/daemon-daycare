@@ -1,6 +1,10 @@
 import type { CollisionGrid } from "../world/collision";
 import { findPath, type Point } from "../world/pathfinding";
 import { pauseDuration, pickWanderTarget, type Rng } from "./wander";
+import type { Behaviour } from "./personality";
+
+export const NEUTRAL: Behaviour = { pauseMul: 1, rangeMul: 1, speedMul: 1, social: 0, petMul: 1, playMul: 1 };
+const BASE_RADIUS = 170;
 
 export type Activity = "Resting" | "Wandering";
 
@@ -23,10 +27,16 @@ export class Wanderer {
     start: Point,
     private readonly grid: CollisionGrid,
     private readonly rng: Rng,
-    private readonly radius = 170,
+    private readonly behaviour: Behaviour = NEUTRAL,
+    /** where a friend is, if it has one worth visiting (optional) */
+    private readonly findCompany?: (from: Point) => Point | null,
   ) {
     [this.x, this.y] = start;
-    this.pauseLeft = pauseDuration(rng) * rng();
+    this.pauseLeft = this.pause() * rng();
+  }
+
+  private pause(): number {
+    return pauseDuration(this.rng) * this.behaviour.pauseMul;
   }
 
   get hasPath(): boolean {
@@ -60,7 +70,7 @@ export class Wanderer {
   stop(): void {
     this.path = [];
     this.activity = "Resting";
-    this.pauseLeft = pauseDuration(this.rng);
+    this.pauseLeft = this.pause();
   }
 
   /** put the daemon at a spot instantly (e.g. onto its bed) */
@@ -69,7 +79,8 @@ export class Wanderer {
   }
 
   private startWander(): void {
-    const target = pickWanderTarget(this.grid, [this.x, this.y], this.radius, this.rng);
+    const company = this.findCompany && this.rng() < this.behaviour.social ? this.findCompany([this.x, this.y]) : null;
+    const target = company ?? pickWanderTarget(this.grid, [this.x, this.y], BASE_RADIUS * this.behaviour.rangeMul, this.rng);
     const path = target ? findPath(this.grid, [this.x, this.y], target) : null;
     if (path && path.length) {
       this.path = path;
@@ -81,7 +92,7 @@ export class Wanderer {
   }
 
   private follow(dt: number): void {
-    let budget = WALK_SPEED * this.speedMul * dt;
+    let budget = WALK_SPEED * this.speedMul * this.behaviour.speedMul * dt;
     while (budget > 0 && this.path.length) {
       const [tx, ty] = this.path[0];
       const dx = tx - this.x;
@@ -100,7 +111,7 @@ export class Wanderer {
       }
     }
     if (this.path.length === 0) {
-      this.pauseLeft = pauseDuration(this.rng);
+      this.pauseLeft = this.pause();
       this.activity = "Resting";
     }
   }

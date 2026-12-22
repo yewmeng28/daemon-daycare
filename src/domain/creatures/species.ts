@@ -3,14 +3,22 @@ import type { FoodId } from "../care/food";
 export type SpeciesId = "borkchoy" | "salamber" | "krambit";
 export type Element = "grass" | "fire" | "water";
 
+/** One body of an evolution line. Art key = assets/anim/<art>_<anim>.png */
+export interface FormDef {
+  name: string;
+  art: string;
+  /** the sprite faces left in the source art, so it is mirrored when walking right */
+  flip: boolean;
+  /** frame size of its sprite sheets */
+  size: [number, number];
+}
+
 export interface SpeciesDef {
   id: SpeciesId;
   name: string;
   element: Element;
-  /** Art key of the base form (assets/anim/<art>_<anim>.png) */
-  art: string;
-  /** Sprite faces left in the source art */
-  flip: boolean;
+  /** the three stages of the line (GDD 2.5) */
+  forms: [FormDef, FormDef, FormDef];
   personality: string[];
   blurb: string;
   /** species sharing a group can interbreed */
@@ -23,15 +31,31 @@ export interface SpeciesDef {
 
 /** Data-driven species table: add a Daemon here plus art, not in game logic. */
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
-  borkchoy: { id: "borkchoy", name: "Borkchoy", element: "grass", art: "borkchoy", flip: false,
+  borkchoy: { id: "borkchoy", name: "Borkchoy", element: "grass", forms: [
+      { name: "Borkchoy", art: "borkchoy", flip: false, size: [72, 60] },
+      { name: "Barkale", art: "barkale", flip: true, size: [92, 68] },
+      { name: "Howlettuce", art: "howlettuce", flip: true, size: [100, 84] },
+    ],
     personality: ["Loyal", "Affectionate", "Curious", "Slightly mischievous"], blurb: "A leafy little dog that sniffs flowers and digs in the grass.",
     breedingGroups: ["land"], favouriteFoods: ["sweet_berry", "leaf_salad"], dislikedFoods: ["spicy_berry"], decay: { hunger: 1.1, happiness: 1, energy: 1, cleanliness: 1.2 } },
-  salamber: { id: "salamber", name: "Salamber", element: "fire", art: "salamber", flip: true,
+  salamber: { id: "salamber", name: "Salamber", element: "fire", forms: [
+      { name: "Salamber", art: "salamber", flip: true, size: [72, 60] },
+      { name: "Magmander", art: "magmander", flip: true, size: [96, 62] },
+      { name: "Calderander", art: "calderander", flip: true, size: [104, 84] },
+    ],
     personality: ["Energetic", "Mischievous", "Adventurous", "Playful"], blurb: "A spark-tailed salamander that loves warm spots.",
     breedingGroups: ["land"], favouriteFoods: ["spicy_berry", "roasted_chestnut"], dislikedFoods: ["sea_kelp"], decay: { hunger: 1, happiness: 1, energy: 1.2, cleanliness: 0.8 } },
-  krambit: { id: "krambit", name: "Krambit", element: "water", art: "krambit", flip: false,
+  krambit: { id: "krambit", name: "Krambit", element: "water", forms: [
+      { name: "Krambit", art: "krambit", flip: false, size: [72, 60] },
+      { name: "Krambrine", art: "krambrine", flip: true, size: [88, 70] },
+      { name: "Krambarnacle", art: "krambarnacle", flip: true, size: [104, 84] },
+    ],
     personality: ["Confident", "Mischievous", "Playful", "Secretly affectionate", "Slightly territorial"], blurb: "A round crab that clicks its claws when pleased.",
     breedingGroups: ["shore"], favouriteFoods: ["sea_kelp", "shell_cracker"], dislikedFoods: ["roasted_chestnut"], decay: { hunger: 0.9, happiness: 1.1, energy: 0.9, cleanliness: 1 } },
 };
 
 export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
+
+export const ALL_FORMS: { speciesId: SpeciesId; stage: 1 | 2 | 3; form: FormDef }[] = SPECIES_IDS.flatMap((id) =>
+  SPECIES[id].forms.map((form, i) => ({ speciesId: id, stage: (i + 1) as 1 | 2 | 3, form })),
+);

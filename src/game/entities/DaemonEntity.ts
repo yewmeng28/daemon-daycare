@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { SPECIES } from "../../domain/creatures/species";
+import { formOf, stageOf, type Stage } from "../../domain/creatures/evolution";
+import { behaviourOf } from "../../domain/creatures/personality";
 import type { Daemon } from "../../domain/creatures/daemon";
 import type { Rng } from "../../domain/creatures/wander";
 import { Wanderer } from "../../domain/creatures/wanderer";
@@ -28,6 +29,8 @@ export class DaemonEntity {
   private busyAnim: Anim = "idle";
   private bob = false;
   private anim = "";
+  private stage: Stage;
+  private flash = 0;
   /** visual offsets driven by tweens (hops, rolls) */
   fxY = 0;
   fxAngle = 0;
@@ -43,21 +46,27 @@ export class DaemonEntity {
     private readonly bed: Point,
     private readonly timeScale: number,
     onSelect: (e: DaemonEntity) => void,
+    findCompany: (e: DaemonEntity) => Point | null,
+    private readonly onEvolve: (e: DaemonEntity, from: Stage, to: Stage) => void,
   ) {
-    const id = daemon.speciesId;
-    this.brain = new Wanderer([x, y], grid, rng);
+    this.stage = stageOf(daemon);
+    this.brain = new Wanderer([x, y], grid, rng, behaviourOf(daemon.personality), () => findCompany(this));
     this.shadow = scene.add.ellipse(x, y, 28, 8, 0x1e143c, 0.28);
     this.ring = scene.add.ellipse(x, y, 40, 12).setStrokeStyle(2, 0xfff4a8).setVisible(false);
-    this.sprite = scene.add.sprite(x, y + 2, `${id}_idle`).setOrigin(0.5, 1);
+    this.sprite = scene.add.sprite(x, y + 2, `${formOf(daemon).art}_idle`).setOrigin(0.5, 1);
     this.bubble = scene.add.text(x, y, "", { fontSize: "12px", fontFamily: "monospace" }).setOrigin(0.5, 1);
-    // tap target = the visible body, not the transparent margin
-    const fw = this.sprite.width;
-    const fh = this.sprite.height;
-    this.sprite.setInteractive(new Phaser.Geom.Rectangle(MARGIN, MARGIN, fw - 2 * MARGIN, fh - MARGIN), Phaser.Geom.Rectangle.Contains);
+    this.setHitArea();
     this.sprite.on("pointerdown", () => onSelect(this));
     if (daemon.status === "sleeping") this.curlUp();
     this.refreshAnim();
     this.sync();
+  }
+
+  /** tap target = the visible body, not the transparent margin */
+  private setHitArea(): void {
+    const fw = this.sprite.width;
+    const fh = this.sprite.height;
+    this.sprite.setInteractive(new Phaser.Geom.Rectangle(MARGIN, MARGIN, fw - 2 * MARGIN, fh - MARGIN), Phaser.Geom.Rectangle.Contains);
   }
 
   get x(): number {
@@ -99,6 +108,8 @@ export class DaemonEntity {
     if (this.mode === "free" && wantsSleep(d.needs)) this.sleep();
     else if (this.mode === "sleeping" && isRested(d.needs)) this.wake();
     d.status = this.mode === "sleeping" ? "sleeping" : "active";
+    if (stageOf(d) !== this.stage) this.evolve();
+    this.flash = Math.max(0, this.flash - dtMs);
 
     this.brain.update(dtMs);
     if (this.mode === "toSpot" && !this.brain.hasPath) {
@@ -202,6 +213,25 @@ export class DaemonEntity {
     }
   }
 
+  /** the daemon has grown into its next form: new art, a flash and a shower of sparks */
+  private evolve(): void {
+    const from = this.stage;
+    this.stage = stageOf(this.daemon);
+    this.anim = "";
+    this.refreshAnim(); // switches to the new form's sprite sheet
+    this.setHitArea();
+    this.flash = 700;
+    for (let i = 0; i < 16; i++) this.spark();
+    this.float("✨ Evolved!", "#fff4a8");
+    this.scene.tweens.add({ targets: this, fxY: -10, duration: 260, yoyo: true, onComplete: () => (this.fxY = 0) });
+    this.onEvolve(this, from, this.stage);
+  }
+
+  playFx(): void {
+    this.doFor("Playing", 1800, "happy", { bob: true });
+    this.float("♪", "#bfeaff");
+  }
+
   private spark(): void {
     const s = this.scene.add.rectangle(this.x + (Math.random() - 0.5) * 20, this.y - 16, 3, 3, 0xffc13a).setDepth(10000);
     this.scene.tweens.add({
@@ -219,7 +249,7 @@ export class DaemonEntity {
     if (this.mode === "sleeping") a = "sleep";
     else if (this.mode === "busy") a = this.busyAnim;
     else if (this.mode === "toSpot" || this.brain.activity === "Wandering") a = "walk";
-    const key = `${this.daemon.speciesId}_${a}`;
+    const key = `${formOf(this.daemon).art}_${a}`;
     if (key !== this.anim) {
       this.anim = key;
       this.sprite.play(key, true);
@@ -243,9 +273,11 @@ export class DaemonEntity {
       .setPosition(x, y + 2 + this.fxY)
       .setAngle(this.fxAngle)
       .setScale(isAdult(this.daemon) ? 1 : 0.75)
-      .setFlipX(SPECIES[this.daemon.speciesId].flip && this.brain.facingRight);
-    if (this.daemon.tint !== undefined) this.sprite.setTint(this.daemon.tint);
-    this.shadow.setPosition(x, y).setDepth(depthFor(y) - 0.5);
+      .setFlipX(formOf(this.daemon).flip && this.brain.facingRight);
+    if (this.flash > 0) this.sprite.setTintFill(0xffffff);
+    else if (this.daemon.tint !== undefined) this.sprite.setTint(this.daemon.tint);
+    else this.sprite.clearTint();
+    this.shadow.setScale(this.sprite.width / 72, 1).setPosition(x, y).setDepth(depthFor(y) - 0.5);
     this.ring.setPosition(x, y + 1).setDepth(depthFor(y) - 0.4);
     this.sprite.setDepth(depthFor(y));
     this.bubble.setText(this.bubbleText()).setPosition(x, y - this.sprite.height + 18).setDepth(10000);
