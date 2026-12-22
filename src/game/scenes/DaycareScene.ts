@@ -9,6 +9,8 @@ import { depthFor, type Prop } from "../../utils/depth";
 import { DaemonEntity } from "../entities/DaemonEntity";
 import type { Command, EventBus, StateSnapshot } from "../events";
 import { playSfx } from "../../utils/sfx";
+import { hourOf } from "../../domain/world/daylight";
+import { AmbientFx } from "../systems/AmbientFx";
 
 type Layout = WorldLayout & { props: number[][]; pond: { cx: number; cy: number; rx: number; ry: number } };
 
@@ -33,6 +35,7 @@ export class DaycareScene extends Phaser.Scene {
   private timeScale = 1;
   private sinceSnapshot = 0;
   private lastFrameAt = Date.now();
+  private ambient!: AmbientFx;
 
   constructor() {
     super("Daycare");
@@ -58,6 +61,11 @@ export class DaycareScene extends Phaser.Scene {
     this.buildHotspots();
     this.shimmer = this.add.graphics().setDepth(0);
     this.spawnDaemons();
+    // test hook: ?hour=22 forces the time of day (day/night lighting)
+    const hourParam = new URLSearchParams(window.location.search).get("hour");
+    this.ambient = new AmbientFx(this, this.layout.size[0], this.layout.size[1], () =>
+      hourParam !== null && Number.isFinite(Number(hourParam)) ? Number(hourParam) : hourOf(new Date()),
+    );
 
     // tapping empty ground deselects
     this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: unknown[]) => {
@@ -228,6 +236,7 @@ export class DaycareScene extends Phaser.Scene {
   update(_t: number, dt: number): void {
     for (const e of this.entities) e.update(dt);
     this.catchUpAfterGap(dt);
+    this.ambient.update(this.time.now, dt);
     this.sinceSnapshot += dt;
     if (this.sinceSnapshot >= 250) {
       this.sinceSnapshot = 0;
