@@ -78,6 +78,13 @@ export class DaemonEntity {
     return this.brain.activity;
   }
 
+  destroy(): void {
+    this.sprite.destroy();
+    this.shadow.destroy();
+    this.ring.destroy();
+    this.bubble.destroy();
+  }
+
   setSelected(v: boolean): void {
     this.selected = v;
     this.ring.setVisible(v);

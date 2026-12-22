@@ -1,6 +1,7 @@
 import { createCareState, type CareState } from "../domain/care/state";
 import { formatDuration, simulateGame, type SimEvent } from "../domain/simulation/simulate";
 import { CORRUPT_KEY, MAIN_KEY, type SaveStore } from "./indexedDb/store";
+import { bookingTimeScale } from "../utils/params";
 import { SaveError } from "./errors";
 import { parseSave, serializeSave } from "./save";
 
@@ -22,8 +23,13 @@ export async function loadGame(store: SaveStore, now = Date.now()): Promise<Boot
   if (raw === null) return { care: createCareState(now), events: [] };
   try {
     const saved = parseSave(raw);
-    const sim = simulateGame(saved, now);
-    const notice = sim.elapsedMs > 60_000 ? `Welcome back! You were away for ${formatDuration(sim.elapsedMs)}.` : undefined;
+    const sim = simulateGame(saved, now, bookingTimeScale());
+    let notice = sim.elapsedMs > 60_000 ? `Welcome back! You were away for ${formatDuration(sim.elapsedMs)}.` : undefined;
+    const done = sim.bookingEvents.filter((e) => e.type === "completed");
+    if (notice && done.length) {
+      const coins = done.reduce((sum, e) => sum + (e.type === "completed" ? e.reward : 0), 0);
+      notice += ` ${done.length} guest${done.length > 1 ? "s" : ""} went home (+${coins} coins).`;
+    }
     return { care: sim.state, events: sim.events, notice };
   } catch (e) {
     if (!(e instanceof SaveError)) throw e;

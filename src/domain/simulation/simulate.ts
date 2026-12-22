@@ -1,6 +1,8 @@
 import type { Daemon } from "../creatures/daemon";
 import { BALANCE, isRested, tickNeeds, wantsSleep } from "../care/needs";
 import type { CareState } from "../care/state";
+import { advanceBookings, type BookingEvent } from "../bookings/bookings";
+import { rescueIfBroke } from "../economy/shop";
 
 export const MAX_OFFLINE_MS = 7 * 24 * 3600 * 1000;
 const STEP_S = 300;
@@ -13,6 +15,7 @@ export type SimEvent =
 export interface SimulationResult {
   state: CareState;
   events: SimEvent[];
+  bookingEvents: BookingEvent[];
   elapsedMs: number;
 }
 
@@ -46,14 +49,27 @@ function simulateDaemon(d: Daemon, seconds: number, events: SimEvent[]): Daemon 
  * Catch the whole game up to `now`. Pure and deterministic: the input state is not modified.
  * Later milestones add incubation, bookings and crops here.
  */
-export function simulateGame(state: CareState, now: number): SimulationResult {
+export function simulateGame(state: CareState, now: number, bookingTimeScale = 1): SimulationResult {
   const ms = elapsedMs(state.lastSimulatedAt, now);
   const events: SimEvent[] = [];
-  const daemons = state.daemons.map((d) => simulateDaemon(d, ms / 1000, events));
-  return {
-    state: { ...state, daemons, inventory: { ...state.inventory }, lastSimulatedAt: Math.max(now, state.lastSimulatedAt) },
-    events,
-    elapsedMs: ms,
+  const next: CareState = structuredClone(state);
+  next.daemons = next.daemons.map((d) => simulateDaemon(d, ms / 1000, events));
+  next.lastSimulatedAt = Math.max(now, state.lastSimulatedAt);
+  // the same inputs always give the same trainers: the random stream is seeded from the schedule
+  const bookingEvents = advanceBookings(next, next.lastSimulatedAt, seeded(next.nextOfferAt), bookingTimeScale);
+  rescueIfBroke(next);
+  return { state: next, events, bookingEvents, elapsedMs: ms };
+}
+
+/** small deterministic PRNG (mulberry32) */
+export function seeded(seed: number): () => number {
+  let a = Math.floor(seed) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 

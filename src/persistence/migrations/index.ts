@@ -1,12 +1,21 @@
 import { SaveError } from "../errors";
 
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 
 /** migrations[n] upgrades a version-n save object to version n + 1 */
 export type Migrations = Record<number, (save: Record<string, unknown>) => Record<string, unknown>>;
 
 export const MIGRATIONS: Migrations = {
-  // 1: (s) => ({ ...s, version: 2, state: { ...s.state, newField: 0 } }),
+  // 1 -> 2 (Milestone 7): bookings and economy. v1 guests had no booking, so they become residents.
+  1: (s) => {
+    const state = (typeof s.state === "object" && s.state !== null ? s.state : {}) as Record<string, unknown>;
+    const daemons = Array.isArray(state.daemons)
+      ? state.daemons.map((d: unknown) =>
+          typeof d === "object" && d !== null ? { ...(d as object), ownership: { kind: "resident" } } : d,
+        )
+      : state.daemons;
+    return { ...s, state: { ...state, daemons, coins: 100, reputation: 0, bookings: [], offers: [], nextId: 1, completedBookings: 0 } };
+  },
 };
 
 export function migrate(save: Record<string, unknown>, migrations: Migrations = MIGRATIONS, target = CURRENT_SAVE_VERSION): Record<string, unknown> {

@@ -1,20 +1,24 @@
-import { NEED_LABELS, type Daemon } from "../domain/creatures/daemon";
+import { NEED_LABELS } from "../domain/creatures/daemon";
 import { SPECIES } from "../domain/creatures/species";
 import { FOODS, FOOD_IDS, type Inventory } from "../domain/care/food";
 import { foodReaction } from "../domain/care/actions";
-import type { Command, DaemonView } from "../game/events";
+import { formatDuration } from "../domain/simulation/simulate";
+import type { BookingView, Command, DaemonView, StateSnapshot } from "../game/events";
+
+type Info = StateSnapshot["roster"][number];
 
 interface Props {
-  daemon: Daemon;
+  daemon: Info;
+  booking?: BookingView;
   view: DaemonView;
   inventory: Inventory;
   onCommand: (c: Command) => void;
   onClose: () => void;
 }
 
-export function ProfilePanel({ daemon, view, inventory, onCommand, onClose }: Props) {
+export function ProfilePanel({ daemon, booking, view, inventory, onCommand, onClose }: Props) {
   const sp = SPECIES[daemon.speciesId];
-  const owner = daemon.ownership.kind === "guest" ? `Guest of ${daemon.ownership.owner}` : "Resident";
+  const owner = daemon.ownership === "guest" ? `Guest of ${daemon.owner}` : "Resident";
   const asleep = view.activity === "Sleeping";
   const id = daemon.id;
   return (
@@ -29,6 +33,12 @@ export function ProfilePanel({ daemon, view, inventory, onCommand, onClose }: Pr
       <dl>
         <dt>Activity</dt>
         <dd>{view.activity}</dd>
+        {booking && (
+          <>
+            <dt>Going home</dt>
+            <dd>in {formatDuration(Math.max(0, booking.endAt - Date.now()))}</dd>
+          </>
+        )}
         <dt>Age</dt>
         <dd>{daemon.ageDays} days</dd>
         <dt>Personality</dt>

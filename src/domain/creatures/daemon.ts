@@ -49,7 +49,7 @@ export function createDaemon(id: string, name: string, speciesId: SpeciesId, own
 export function createStarterRoster(): Daemon[] {
   return [
     createDaemon("d1", "Pak", "borkchoy", { kind: "resident" }, 12),
-    createDaemon("d2", "Ember", "salamber", { kind: "guest", owner: "Trainer Mira" }, 9),
+    createDaemon("d2", "Ember", "salamber", { kind: "resident" }, 9),
     createDaemon("d3", "Clicky", "krambit", { kind: "resident" }, 15),
   ];
 }

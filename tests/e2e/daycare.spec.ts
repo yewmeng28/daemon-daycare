@@ -107,3 +107,26 @@ test("10: needs progress with elapsed time, including time spent closed", async 
   await expect(page.getByText(/Welcome back! You were away for 8h/)).toBeVisible();
   expect(await need(page, "Hunger")).toBeLessThan(90);
 });
+
+test("11: a guest can be booked, cared for and returned for a reward", async ({ page }) => {
+  await open(page, "&bookingSpeed=900"); // 30-150 min stays become 2-10 s
+  await page.getByRole("button", { name: /^Bookings/ }).click();
+  const accept = page.getByRole("button", { name: "Accept" }).first();
+  await expect(accept).toBeVisible({ timeout: 20_000 }); // the first trainer arrives after ~10 s
+  const coins = () => page.getByTestId("coins").innerText().then(Number);
+  const before = await coins();
+  await accept.click();
+  await expect(page.getByText("Guests in your care")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__daycare.daemons().length)).toBe(4);
+  await expect.poll(coins, { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect.poll(() => page.evaluate(() => window.__daycare.daemons().length)).toBe(3);
+});
+
+test("12: the shop sells food for coins", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Shop" }).click();
+  const before = Number(await page.getByTestId("coins").innerText());
+  await page.getByRole("button", { name: "Buy Sweet Berry" }).click();
+  await expect.poll(async () => Number(await page.getByTestId("coins").innerText())).toBe(before - 5);
+  await expect(page.getByText("In stock: 6").first()).toBeVisible();
+});

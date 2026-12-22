@@ -3,6 +3,7 @@ import { SPECIES, type SpeciesId } from "../domain/creatures/species";
 import { FOOD_IDS, createStarterInventory, type Inventory } from "../domain/care/food";
 import { clampNeeds } from "../domain/care/needs";
 import type { CareState } from "../domain/care/state";
+import type { Booking, Offer } from "../domain/bookings/bookings";
 import { SaveError } from "./errors";
 import { CURRENT_SAVE_VERSION, migrate } from "./migrations";
 
@@ -51,10 +52,27 @@ function readState(raw: unknown): CareState {
   const inventory: Inventory = createStarterInventory();
   const rawInv = isObj(raw.inventory) ? raw.inventory : {};
   for (const f of FOOD_IDS) inventory[f] = Math.max(0, Math.floor(num(rawInv[f], 0)));
+  const daemons = raw.daemons.map(readDaemon);
+  const ids = new Set(daemons.map((d) => d.id));
+  // a booking whose guest is gone is meaningless; an offer must at least name a real species
+  const bookings = (Array.isArray(raw.bookings) ? raw.bookings : []).filter(
+    (b): b is Booking => isObj(b) && typeof b.id === "string" && typeof b.daemonId === "string" && ids.has(b.daemonId) && Number.isFinite(b.endAt),
+  );
+  const offers = (Array.isArray(raw.offers) ? raw.offers : []).filter(
+    (o): o is Offer => isObj(o) && typeof o.id === "string" && typeof o.speciesId === "string" && o.speciesId in SPECIES && Number.isFinite(o.durationMs),
+  );
+  const now = Date.now();
   return {
-    daemons: raw.daemons.map(readDaemon),
+    daemons,
     inventory,
-    lastSimulatedAt: num(raw.lastSimulatedAt, Date.now()),
+    lastSimulatedAt: num(raw.lastSimulatedAt, now),
+    coins: Math.max(0, Math.floor(num(raw.coins, 0))),
+    reputation: Math.max(0, num(raw.reputation, 0)),
+    bookings,
+    offers,
+    nextOfferAt: num(raw.nextOfferAt, now),
+    nextId: Math.max(1, Math.floor(num(raw.nextId, 1))),
+    completedBookings: Math.max(0, Math.floor(num(raw.completedBookings, 0))),
   };
 }
 

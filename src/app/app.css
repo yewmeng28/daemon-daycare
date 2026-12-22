@@ -37,3 +37,14 @@ body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: 
 .menu { display: flex; gap: 6px; }
 .menu button { font: inherit; font-size: 12px; background: #e9d9b4; color: #2a1d2e; border: 2px solid #2a1d2e; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
 .loading { align-items: center; justify-content: center; }
+.stats { display: flex; gap: 12px; font-size: 14px; margin-left: auto; }
+.top { flex-wrap: wrap; }
+.modal { position: absolute; z-index: 5; left: 50%; top: 8px; transform: translateX(-50%); width: min(460px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow: auto; box-sizing: border-box; background: #f7e9c8; color: #2a1d2e; border: 3px solid #5a3d2b; border-radius: 8px; padding: 10px 14px; font-size: 13px; box-shadow: 0 4px 0 rgba(0,0,0,.3); }
+.modal h2 { margin: 0; font-size: 18px; } .modal h3 { margin: 10px 0 4px; font-size: 13px; }
+.modal .sub { margin: 2px 0 4px; opacity: .75; } .modal .empty, .modal .hint { opacity: .65; margin: 4px 0; }
+.modal .close { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 20px; cursor: pointer; color: #5a3d2b; min-width: 32px; min-height: 32px; }
+.card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; margin: 4px 0; background: #fff6df; border: 2px solid #d7c196; border-radius: 6px; }
+.card small { display: block; opacity: .7; }
+.card .btns { display: flex; gap: 4px; flex-shrink: 0; }
+.card button { font: inherit; background: #e9d9b4; color: #2a1d2e; border: 2px solid #5a3d2b; border-radius: 6px; padding: 4px 8px; cursor: pointer; min-height: 32px; }
+.card button:disabled { opacity: .4; cursor: not-allowed; }

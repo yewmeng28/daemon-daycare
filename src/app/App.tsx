@@ -4,7 +4,9 @@ import type { Command, StateSnapshot } from "../game/events";
 import { IndexedDbStore } from "../persistence/indexedDb/store";
 import { loadGame, type BootResult } from "../persistence/boot";
 import { SaveError } from "../persistence/errors";
+import { reputationLevel } from "../domain/bookings/bookings";
 import { ProfilePanel } from "./ProfilePanel";
+import { BookingsPanel, ShopPanel } from "./Panels";
 
 const store = new IndexedDbStore();
 
@@ -34,8 +36,7 @@ function Game({ boot }: { boot: BootResult }) {
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const gm = useMemo(() => new GameManager(boot.care, store), [boot]);
-  // static daemon identity (name, species, ...); live needs arrive in snapshots from the game
-  const roster = useMemo(() => new Map(boot.care.daemons.map((d) => [d.id, d])), [boot]);
+  const [panel, setPanel] = useState<"bookings" | "shop" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [snap, setSnap] = useState<StateSnapshot | null>(null);
   const [toast, setToast] = useState<string | null>(boot.notice ?? null);
@@ -74,12 +75,24 @@ function Game({ boot }: { boot: BootResult }) {
     window.location.reload();
   };
   const send = (c: Command) => gm.bus.emit("command", c);
-  const daemon = selected ? roster.get(selected) : undefined;
+  const daemon = selected ? snap?.roster.find((r) => r.id === selected) : undefined;
   const view = snap?.daemons.find((v) => v.id === selected);
   return (
     <div className="shell">
       <header className="top">
         <h1>Daemon Daycare</h1>
+        {snap && (
+          <div className="stats" aria-label="Daycare status">
+            <span title="Coins">🪙 <b data-testid="coins">{snap.coins}</b></span>
+            <span title="Reputation level">⭐ Lv {reputationLevel(snap.reputation)}</span>
+          </div>
+        )}
+        <nav className="menu" aria-label="Daycare">
+          <button onClick={() => setPanel(panel === "bookings" ? null : "bookings")}>
+            Bookings{snap && snap.offers.length > 0 ? ` (${snap.offers.length})` : ""}
+          </button>
+          <button onClick={() => setPanel(panel === "shop" ? null : "shop")}>Shop</button>
+        </nav>
         <nav className="menu" aria-label="Save">
           <button onClick={() => download("daemon-daycare-save.json", gm.exportSave())}>Export</button>
           <button onClick={() => fileInput.current?.click()}>Import</button>
@@ -90,9 +103,12 @@ function Game({ boot }: { boot: BootResult }) {
       <div className="stagewrap">
         <main ref={host} className="stage" />
         {toast && <div className="toast">{toast}</div>}
-        {daemon && view && snap && (
+        {snap && panel === "bookings" && <BookingsPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
+        {snap && panel === "shop" && <ShopPanel snap={snap} onCommand={send} onClose={() => setPanel(null)} />}
+        {daemon && view && snap && !panel && (
           <ProfilePanel
             daemon={daemon}
+            booking={snap.bookings.find((b) => b.daemonId === daemon.id)}
             view={view}
             inventory={snap.inventory}
             onCommand={send}

@@ -11,7 +11,7 @@ export interface ActionResult {
   reaction?: Reaction;
 }
 
-export function foodReaction(daemon: Daemon, food: FoodId): Reaction {
+export function foodReaction(daemon: Pick<Daemon, "speciesId">, food: FoodId): Reaction {
   const sp = SPECIES[daemon.speciesId];
   if (sp.favouriteFoods.includes(food)) return "favourite";
   if (sp.dislikedFoods.includes(food)) return "disliked";

@@ -1,5 +1,7 @@
 import type { Needs } from "../domain/creatures/daemon";
 import type { FoodId, Inventory } from "../domain/care/food";
+import type { Offer } from "../domain/bookings/bookings";
+import type { SpeciesId } from "../domain/creatures/species";
 
 /** What React needs to draw a daemon: a plain copy, never a live game object. */
 export interface DaemonView {
@@ -9,9 +11,25 @@ export interface DaemonView {
   activity: string;
 }
 
+export interface BookingView {
+  id: string;
+  daemonId: string;
+  name: string;
+  speciesId: SpeciesId;
+  trainer: string;
+  endAt: number;
+  reward: number;
+}
+
 export interface StateSnapshot {
   daemons: DaemonView[];
   inventory: Inventory;
+  coins: number;
+  reputation: number;
+  offers: Offer[];
+  bookings: BookingView[];
+  /** daemons currently in the daycare (the roster can change when guests come and go) */
+  roster: { id: string; name: string; speciesId: SpeciesId; ownership: "resident" | "guest"; owner?: string; ageDays: number; personality: string[] }[];
 }
 
 export type Command =
@@ -19,7 +37,10 @@ export type Command =
   | { type: "pet"; id: string }
   | { type: "groom"; id: string }
   | { type: "sleep"; id: string }
-  | { type: "wake"; id: string };
+  | { type: "wake"; id: string }
+  | { type: "acceptOffer"; offerId: string }
+  | { type: "declineOffer"; offerId: string }
+  | { type: "buyFood"; food: FoodId };
 
 /** The only channel between Phaser and React. Phaser emits state; React emits commands. */
 export interface GameEvents {

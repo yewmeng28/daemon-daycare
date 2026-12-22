@@ -4,6 +4,10 @@ import { FOODS } from "../../domain/care/food";
 import { createCareState, type CareState } from "../../domain/care/state";
 import { isRested } from "../../domain/care/needs";
 import { elapsedMs, formatDuration, simulateGame } from "../../domain/simulation/simulate";
+import { acceptOffer, advanceBookings, declineOffer, type BookingEvent } from "../../domain/bookings/bookings";
+import { buyFood, rescueIfBroke } from "../../domain/economy/shop";
+import type { Daemon } from "../../domain/creatures/daemon";
+import { bookingTimeScale } from "../../utils/params";
 import { CollisionGrid, type WorldLayout } from "../../domain/world/collision";
 import { depthFor, type Prop } from "../../utils/depth";
 import { DaemonEntity } from "../entities/DaemonEntity";
@@ -36,6 +40,8 @@ export class DaycareScene extends Phaser.Scene {
   private sinceSnapshot = 0;
   private lastFrameAt = Date.now();
   private ambient!: AmbientFx;
+  private bookingScale = 1;
+  private sinceBookingTick = 0;
 
   constructor() {
     super("Daycare");
@@ -49,6 +55,7 @@ export class DaycareScene extends Phaser.Scene {
     // test hook: ?speed=60 makes needs change 60x faster (for playtesting and e2e)
     const speed = Number(new URLSearchParams(window.location.search).get("speed"));
     this.timeScale = speed > 0 ? speed : 1;
+    this.bookingScale = bookingTimeScale();
   }
 
   create(): void {
@@ -108,18 +115,71 @@ export class DaycareScene extends Phaser.Scene {
   }
 
   private spawnDaemons(): void {
-    const spots: [number, number][] = [
+    this.care.daemons.forEach((d) => this.spawnEntity(d));
+  }
+
+  /** residents start around the lawn, guests walk in through the door */
+  private spawnEntity(d: Daemon): DaemonEntity {
+    const i = this.entities.length;
+    const lawn: [number, number][] = [
       [200, 250],
       [560, 270],
       [330, 330],
+      [450, 300],
+      [250, 200],
+      [500, 230],
+      [140, 300],
+      [620, 220],
     ];
+    const at = d.ownership.kind === "guest" ? [this.layout.hotspots.door[0], this.layout.hotspots.door[1] + 36] : lawn[i % lawn.length];
+    const [x, y] = this.grid.nearestFree(at[0], at[1])!;
     const [gx, gy] = this.layout.hotspots.gate;
-    this.care.daemons.forEach((d, i) => {
-      const [x, y] = this.grid.nearestFree(...spots[i])!;
-      const bed = this.grid.nearestFree(gx + (i - 1) * 22, gy + 10) ?? [x, y];
-      const e = new DaemonEntity(this, d, x, y, this.grid, Math.random, bed, this.timeScale, (en) => this.tapDaemon(en));
-      this.entities.push(e);
-    });
+    const bed = this.grid.nearestFree(gx + ((i % 5) - 2) * 18, gy + 10) ?? [x, y];
+    const e = new DaemonEntity(this, d, x, y, this.grid, Math.random, bed, this.timeScale, (en) => this.tapDaemon(en));
+    this.entities.push(e);
+    return e;
+  }
+
+  private removeEntity(id: string): void {
+    const e = this.entities.find((en) => en.daemon.id === id);
+    if (!e) return;
+    if (this.selected === e) this.select(null);
+    this.entities = this.entities.filter((en) => en !== e);
+    e.destroy();
+  }
+
+  private showBookingEvents(events: BookingEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === "offer") {
+        playSfx("tap");
+        this.bus.emit("toast", `${ev.trainer} would like to book ${ev.guestName}. Check Bookings.`);
+      } else {
+        playSfx("yum");
+        const stars = "★".repeat(ev.stars) + "☆".repeat(3 - ev.stars);
+        this.bus.emit("toast", `${ev.name} went home with ${ev.trainer}. ${stars} +${ev.reward} coins`);
+      }
+    }
+  }
+
+  private handleEconomy(c: Command): void {
+    if (c.type === "acceptOffer") {
+      const r = acceptOffer(this.care, c.offerId, Date.now());
+      if (!r.ok) {
+        playSfx("no");
+      } else {
+        this.spawnEntity(r.daemon!);
+        playSfx("yum");
+      }
+      this.bus.emit("toast", r.message);
+    } else if (c.type === "declineOffer") {
+      declineOffer(this.care, c.offerId);
+    } else if (c.type === "buyFood") {
+      const r = buyFood(this.care, c.food);
+      playSfx(r.ok ? "tap" : "no");
+      this.bus.emit("toast", r.message);
+    }
+    this.emitState();
+    this.markChanged();
   }
 
   /** first tap selects; tapping the selected daemon again pets it */
@@ -132,6 +192,7 @@ export class DaycareScene extends Phaser.Scene {
   }
 
   private handle(c: Command): void {
+    if (c.type === "acceptOffer" || c.type === "declineOffer" || c.type === "buyFood") return this.handleEconomy(c);
     const e = this.entities.find((en) => en.daemon.id === c.id);
     if (!e) return;
     const d = e.daemon;
@@ -206,7 +267,7 @@ export class DaycareScene extends Phaser.Scene {
     this.care.lastSimulatedAt = now; // saves always carry the time the state is current to
     if (missed < 5000) return;
     const from = now - missed;
-    const sim = simulateGame({ ...this.care, lastSimulatedAt: from }, now);
+    const sim = simulateGame({ ...this.care, lastSimulatedAt: from }, now, this.bookingScale);
     for (const e of this.entities) {
       const after = sim.state.daemons.find((d) => d.id === e.daemon.id);
       if (!after) continue;
@@ -218,6 +279,19 @@ export class DaycareScene extends Phaser.Scene {
     this.markChanged();
   }
 
+  private tickBookings(now: number): void {
+    const events = advanceBookings(this.care, now, Math.random, this.bookingScale);
+    const broke = rescueIfBroke(this.care);
+    // completed guests have already left the roster; drop their sprites
+    for (const e of [...this.entities]) if (!this.care.daemons.includes(e.daemon)) this.removeEntity(e.daemon.id);
+    if (broke) this.bus.emit("toast", "A neighbour dropped by with a few coins for supplies.");
+    if (events.length || broke) {
+      this.showBookingEvents(events);
+      this.emitState();
+      this.markChanged();
+    }
+  }
+
   private markChanged(): void {
     this.bus.emit("changed", undefined);
   }
@@ -226,6 +300,22 @@ export class DaycareScene extends Phaser.Scene {
     const snap: StateSnapshot = {
       daemons: this.entities.map((e) => ({ id: e.daemon.id, needs: { ...e.daemon.needs }, affection: e.daemon.affection, activity: e.activity })),
       inventory: { ...this.care.inventory },
+      coins: this.care.coins,
+      reputation: this.care.reputation,
+      offers: this.care.offers.map((o) => ({ ...o })),
+      bookings: this.care.bookings.map((b) => {
+        const d = this.care.daemons.find((x) => x.id === b.daemonId);
+        return { id: b.id, daemonId: b.daemonId, name: d?.name ?? "?", speciesId: d?.speciesId ?? "borkchoy", trainer: b.trainer, endAt: b.endAt, reward: b.baseReward };
+      }),
+      roster: this.care.daemons.map((d) => ({
+        id: d.id,
+        name: d.name,
+        speciesId: d.speciesId,
+        ownership: d.ownership.kind,
+        owner: d.ownership.kind === "guest" ? d.ownership.owner : undefined,
+        ageDays: d.ageDays,
+        personality: d.personality,
+      })),
     };
     this.bus.emit("state", snap);
   }
@@ -243,6 +333,11 @@ export class DaycareScene extends Phaser.Scene {
     for (const e of this.entities) e.update(dt);
     this.catchUpAfterGap(dt);
     this.ambient.update(this.time.now, dt);
+    this.sinceBookingTick += dt;
+    if (this.sinceBookingTick >= 1000) {
+      this.sinceBookingTick = 0;
+      this.tickBookings(Date.now());
+    }
     this.sinceSnapshot += dt;
     if (this.sinceSnapshot >= 250) {
       this.sinceSnapshot = 0;
