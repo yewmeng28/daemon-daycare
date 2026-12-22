@@ -5,3 +5,21 @@ body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: 
 .top h1 { margin: 0; font-size: 16px; }
 .stage { flex: 1; min-height: 0; }
 .stage canvas { image-rendering: pixelated; touch-action: none; }
+.stagewrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.stagewrap .stage { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; }
+.toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: 90%; background: rgba(42,29,46,.9); color: #fff4dc; padding: 6px 12px; border-radius: 6px; font-size: 13px; border: 2px solid #5a3d2b; pointer-events: none; }
+.profile { position: absolute; right: 8px; bottom: 8px; width: min(280px, calc(100% - 16px)); box-sizing: border-box; background: #f7e9c8; color: #2a1d2e; border: 3px solid #5a3d2b; border-radius: 8px; padding: 10px 12px; font-size: 13px; box-shadow: 0 4px 0 rgba(0,0,0,.3); }
+.profile h2 { margin: 0; font-size: 18px; }
+.profile h3 { margin: 8px 0 4px; font-size: 13px; }
+.profile .sub { margin: 2px 0 6px; text-transform: capitalize; opacity: .75; }
+.profile .blurb { margin: 0 0 6px; }
+.profile dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; }
+.profile dt { opacity: .65; }
+.profile dd { margin: 0; }
+.profile .close { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 20px; cursor: pointer; color: #5a3d2b; min-width: 32px; min-height: 32px; }
+.need { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 6px; margin: 2px 0; }
+.bar { height: 8px; background: #d7c196; border: 1px solid #5a3d2b; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #6ab04c; }
+.bar i.happiness { background: #f6b93b; } .bar i.energy { background: #4a8fe0; } .bar i.cleanliness { background: #3cc8d8; }
+.bar i.health { background: #e55039; } .bar i.affection { background: #e66a9a; } .bar i.hunger { background: #e58e26; }
+@media (max-width: 520px) { .profile { left: 8px; right: 8px; width: auto; } }
