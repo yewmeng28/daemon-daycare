@@ -1,9 +1,33 @@
-/** The only channel between Phaser and React. Phaser emits; React subscribes (and may emit commands later). */
+import type { Needs } from "../domain/creatures/daemon";
+import type { FoodId, Inventory } from "../domain/care/food";
+
+/** What React needs to draw a daemon: a plain copy, never a live game object. */
+export interface DaemonView {
+  id: string;
+  needs: Needs;
+  affection: number;
+  activity: string;
+}
+
+export interface StateSnapshot {
+  daemons: DaemonView[];
+  inventory: Inventory;
+}
+
+export type Command =
+  | { type: "feed"; id: string; food: FoodId }
+  | { type: "pet"; id: string }
+  | { type: "groom"; id: string }
+  | { type: "sleep"; id: string }
+  | { type: "wake"; id: string };
+
+/** The only channel between Phaser and React. Phaser emits state; React emits commands. */
 export interface GameEvents {
-  /** a daemon was selected (null = deselected) */
-  select: { id: string; activity: string } | null;
-  /** activity of the selected daemon changed */
-  activity: { id: string; activity: string };
+  /** the selected daemon's id (null = deselected) */
+  select: string | null;
+  /** periodic + after-action snapshot of the care state */
+  state: StateSnapshot;
+  command: Command;
   toast: string;
 }
 

@@ -43,7 +43,7 @@ export function createDaemon(id: string, name: string, speciesId: SpeciesId, own
   };
 }
 
-/** The three starters the daycare opens with (Milestone 3: static needs; they start changing in Milestone 4). */
+/** The three starters the daycare opens with (needs decay and are restored through the care loop). */
 export function createStarterRoster(): Daemon[] {
   return [
     createDaemon("d1", "Pak", "borkchoy", { kind: "resident" }, 12),

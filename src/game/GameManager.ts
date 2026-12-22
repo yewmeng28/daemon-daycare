@@ -3,6 +3,7 @@ import { BootScene } from "./scenes/BootScene";
 import { PreloadScene } from "./scenes/PreloadScene";
 import { DaycareScene } from "./scenes/DaycareScene";
 import { EventBus } from "./events";
+import { createCareState } from "../domain/care/state";
 
 export const WORLD_W = 768;
 export const WORLD_H = 448;
@@ -24,7 +25,7 @@ export class GameManager {
       backgroundColor: "#8fd36a",
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
       scene: [BootScene, PreloadScene, DaycareScene],
-      callbacks: { preBoot: (g) => g.registry.set("bus", this.bus) },
+      callbacks: { preBoot: (g) => (g.registry.set("bus", this.bus), g.registry.set("care", createCareState())) },
     });
   }
 

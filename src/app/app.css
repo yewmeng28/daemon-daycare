@@ -23,3 +23,14 @@ body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: 
 .bar i.happiness { background: #f6b93b; } .bar i.energy { background: #4a8fe0; } .bar i.cleanliness { background: #3cc8d8; }
 .bar i.health { background: #e55039; } .bar i.affection { background: #e66a9a; } .bar i.hunger { background: #e58e26; }
 @media (max-width: 520px) { .profile { left: 8px; right: 8px; width: auto; } }
+.actions { display: flex; gap: 6px; margin-top: 8px; }
+.actions button, .food { font: inherit; background: #e9d9b4; color: #2a1d2e; border: 2px solid #5a3d2b; border-radius: 6px; padding: 6px 10px; cursor: pointer; min-height: 36px; }
+.actions button { flex: 1; }
+.actions button:active, .food:active { transform: translateY(1px); }
+.foods { display: flex; flex-wrap: wrap; gap: 6px; }
+.food { display: flex; align-items: center; gap: 2px; font-size: 16px; padding: 4px 8px; }
+.food small { font-size: 11px; }
+.food.favourite { border-color: #e66a9a; background: #ffe3ee; }
+.food.disliked { opacity: .65; }
+.food:disabled { opacity: .35; cursor: not-allowed; }
+.profile .blurb { display: none; }

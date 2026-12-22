@@ -1,15 +1,22 @@
 import { NEED_LABELS, type Daemon } from "../domain/creatures/daemon";
 import { SPECIES } from "../domain/creatures/species";
+import { FOODS, FOOD_IDS, type Inventory } from "../domain/care/food";
+import { foodReaction } from "../domain/care/actions";
+import type { Command, DaemonView } from "../game/events";
 
 interface Props {
   daemon: Daemon;
-  activity: string;
+  view: DaemonView;
+  inventory: Inventory;
+  onCommand: (c: Command) => void;
   onClose: () => void;
 }
 
-export function ProfilePanel({ daemon, activity, onClose }: Props) {
+export function ProfilePanel({ daemon, view, inventory, onCommand, onClose }: Props) {
   const sp = SPECIES[daemon.speciesId];
   const owner = daemon.ownership.kind === "guest" ? `Guest of ${daemon.ownership.owner}` : "Resident";
+  const asleep = view.activity === "Sleeping";
+  const id = daemon.id;
   return (
     <aside className="profile" aria-label={`${daemon.name} profile`}>
       <button className="close" onClick={onClose} aria-label="Close profile">
@@ -19,10 +26,9 @@ export function ProfilePanel({ daemon, activity, onClose }: Props) {
       <p className="sub">
         {sp.name} · {sp.element} · {owner}
       </p>
-      <p className="blurb">{sp.blurb}</p>
       <dl>
         <dt>Activity</dt>
-        <dd>{activity}</dd>
+        <dd>{view.activity}</dd>
         <dt>Age</dt>
         <dd>{daemon.ageDays} days</dd>
         <dt>Personality</dt>
@@ -32,16 +38,44 @@ export function ProfilePanel({ daemon, activity, onClose }: Props) {
       {(Object.keys(NEED_LABELS) as (keyof typeof NEED_LABELS)[]).map((k) => (
         <div className="need" key={k}>
           <span>{NEED_LABELS[k]}</span>
-          <div className="bar" role="progressbar" aria-valuenow={daemon.needs[k]} aria-valuemin={0} aria-valuemax={100}>
-            <i className={k} style={{ width: `${daemon.needs[k]}%` }} />
+          <div className="bar" role="progressbar" aria-label={NEED_LABELS[k]} aria-valuenow={Math.round(view.needs[k])} aria-valuemin={0} aria-valuemax={100}>
+            <i className={k} style={{ width: `${view.needs[k]}%` }} />
           </div>
         </div>
       ))}
       <div className="need">
         <span>Affection</span>
-        <div className="bar">
-          <i className="affection" style={{ width: `${daemon.affection}%` }} />
+        <div className="bar" role="progressbar" aria-label="Affection" aria-valuenow={Math.round(view.affection)} aria-valuemin={0} aria-valuemax={100}>
+          <i className="affection" style={{ width: `${view.affection}%` }} />
         </div>
+      </div>
+      <div className="actions">
+        <button onClick={() => onCommand({ type: "pet", id })}>Pet</button>
+        <button onClick={() => onCommand({ type: "groom", id })}>Groom</button>
+        {asleep ? (
+          <button onClick={() => onCommand({ type: "wake", id })}>Wake</button>
+        ) : (
+          <button onClick={() => onCommand({ type: "sleep", id })}>Sleep</button>
+        )}
+      </div>
+      <h3>Feed</h3>
+      <div className="foods">
+        {FOOD_IDS.map((f) => {
+          const r = foodReaction(daemon, f);
+          return (
+            <button
+              key={f}
+              className={`food ${r}`}
+              disabled={inventory[f] <= 0}
+              title={`${FOODS[f].name}${r === "favourite" ? " (favourite!)" : r === "disliked" ? " (dislikes)" : ""}`}
+              aria-label={`Feed ${FOODS[f].name}`}
+              onClick={() => onCommand({ type: "feed", id, food: f })}
+            >
+              {FOODS[f].emoji}
+              <small>×{inventory[f]}</small>
+            </button>
+          );
+        })}
       </div>
     </aside>
   );
