@@ -5,13 +5,20 @@ Take care of Daemons in your own little nursery and expand your collection!
 
 Open `dist/daemon-daycare.html` in a browser (single self-contained file), or use the GitHub Pages build.
 
-Rebuild from source (needs Python 3 + Pillow):
+Rebuild from source (needs Python 3 + Pillow). Use a virtualenv: `python3 -I` ignores user-level installs
+(`pip install --user`), so Pillow installed that way is not found.
 
 ```
-pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+source .venv/bin/activate
 python3 -I tools/art/ui.py && python3 -I tools/art/daycare.py && python3 -I tools/art/animate.py
 python3 -I tools/build_prototype.py && python3 -I tools/build_dist.py
 ```
+
+Art for a new Daemon form lives in `tools/art/<name>.py` (exposing `build(pose)` and `ANIMS`) and is listed in
+`tools/art/animate.py`. `python3 -I tools/art/preview_new.py out.png <name> ...` renders a quick contact sheet.
+Regenerating with a different Pillow version can change the PNG/GIF bytes without changing a single pixel; if `git diff`
+shows every asset modified, that is the encoder, not the art (CI regenerates everything anyway).
 
 ## Deployment (GitHub Pages)
 

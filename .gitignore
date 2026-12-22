@@ -27,3 +27,4 @@ dist-app/
 public/assets/
 test-results/
 playwright-report/
+.venv/
