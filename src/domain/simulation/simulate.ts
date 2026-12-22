@@ -1,0 +1,68 @@
+import type { Daemon } from "../creatures/daemon";
+import { BALANCE, isRested, tickNeeds, wantsSleep } from "../care/needs";
+import type { CareState } from "../care/state";
+
+export const MAX_OFFLINE_MS = 7 * 24 * 3600 * 1000;
+const STEP_S = 300;
+
+export type SimEvent =
+  | { type: "hungry"; daemonId: string }
+  | { type: "dirty"; daemonId: string }
+  | { type: "slept"; daemonId: string };
+
+export interface SimulationResult {
+  state: CareState;
+  events: SimEvent[];
+  elapsedMs: number;
+}
+
+/** Elapsed time between two timestamps; clock changes (negative gaps) count as zero and long gaps are capped. */
+export function elapsedMs(from: number, now: number, cap = MAX_OFFLINE_MS): number {
+  if (!Number.isFinite(from) || !Number.isFinite(now)) return 0;
+  return Math.min(cap, Math.max(0, now - from));
+}
+
+function simulateDaemon(d: Daemon, seconds: number, events: SimEvent[]): Daemon {
+  const out: Daemon = { ...d, needs: { ...d.needs } };
+  const startedAwake = out.status === "active";
+  const health = out.needs.health;
+  let left = seconds;
+  while (left > 0) {
+    const dt = Math.min(STEP_S, left);
+    left -= dt;
+    out.needs = tickNeeds(out.needs, out.speciesId, dt * BALANCE.offlineFactor, out.status === "sleeping");
+    if (out.status === "active" && wantsSleep(out.needs)) out.status = "sleeping";
+    else if (out.status === "sleeping" && isRested(out.needs)) out.status = "active";
+  }
+  // being away never makes a daemon sicker
+  out.needs.health = Math.max(out.needs.health, health);
+  if (startedAwake && out.status === "sleeping") events.push({ type: "slept", daemonId: out.id });
+  if (out.needs.hunger < BALANCE.neglectThreshold) events.push({ type: "hungry", daemonId: out.id });
+  if (out.needs.cleanliness < BALANCE.neglectThreshold) events.push({ type: "dirty", daemonId: out.id });
+  return out;
+}
+
+/**
+ * Catch the whole game up to `now`. Pure and deterministic: the input state is not modified.
+ * Later milestones add incubation, bookings and crops here.
+ */
+export function simulateGame(state: CareState, now: number): SimulationResult {
+  const ms = elapsedMs(state.lastSimulatedAt, now);
+  const events: SimEvent[] = [];
+  const daemons = state.daemons.map((d) => simulateDaemon(d, ms / 1000, events));
+  return {
+    state: { ...state, daemons, inventory: { ...state.inventory }, lastSimulatedAt: Math.max(now, state.lastSimulatedAt) },
+    events,
+    elapsedMs: ms,
+  };
+}
+
+/** "3h 12m", "45m", "20s" */
+export function formatDuration(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}

@@ -54,6 +54,7 @@ export class DaemonEntity {
     const fh = this.sprite.height;
     this.sprite.setInteractive(new Phaser.Geom.Rectangle(MARGIN, MARGIN, fw - 2 * MARGIN, fh - MARGIN), Phaser.Geom.Rectangle.Contains);
     this.sprite.on("pointerdown", () => onSelect(this));
+    if (daemon.status === "sleeping") this.curlUp();
     this.refreshAnim();
     this.sync();
   }
@@ -88,6 +89,7 @@ export class DaemonEntity {
 
     if (this.mode === "free" && wantsSleep(d.needs)) this.sleep();
     else if (this.mode === "sleeping" && isRested(d.needs)) this.wake();
+    d.status = this.mode === "sleeping" ? "sleeping" : "active";
 
     this.brain.update(dtMs);
     if (this.mode === "toSpot" && !this.brain.hasPath) {
@@ -137,6 +139,20 @@ export class DaemonEntity {
     if (this.bob) {
       this.scene.tweens.add({ targets: this, fxY: -3, duration: 160, yoyo: true, repeat: Math.floor(ms / 320), onComplete: () => (this.fxY = 0) });
     }
+  }
+
+  /** lie down on the bed right away (used when the saved or simulated state says it is asleep) */
+  private curlUp(): void {
+    this.brain.stop();
+    this.brain.place(this.bed);
+    this.setMode("sleeping");
+    this.label = "Sleeping";
+  }
+
+  /** after the simulation changed `daemon.status` behind our back (offline catch-up) */
+  syncStatus(): void {
+    if (this.daemon.status === "sleeping" && this.mode !== "sleeping") this.curlUp();
+    else if (this.daemon.status === "active" && this.mode === "sleeping") this.wake();
   }
 
   /** go to bed (or curl up where it stands if the bed is unreachable) */

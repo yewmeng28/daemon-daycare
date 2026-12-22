@@ -1,21 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GameManager } from "../game/GameManager";
 import type { Command, StateSnapshot } from "../game/events";
-import { createStarterRoster } from "../domain/creatures/daemon";
+import { IndexedDbStore } from "../persistence/indexedDb/store";
+import { loadGame, type BootResult } from "../persistence/boot";
+import { SaveError } from "../persistence/errors";
 import { ProfilePanel } from "./ProfilePanel";
 
+const store = new IndexedDbStore();
+
+/** Loads the save (with offline progression) before starting the game. */
 export function App() {
+  const [boot, setBoot] = useState<BootResult | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadGame(store).then((b) => live && setBoot(b));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!boot) return <div className="shell loading">Loading…</div>;
+  return <Game boot={boot} />;
+}
+
+function download(name: string, text: string): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function Game({ boot }: { boot: BootResult }) {
   const host = useRef<HTMLDivElement>(null);
-  const gm = useMemo(() => new GameManager(), []);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const gm = useMemo(() => new GameManager(boot.care, store), [boot]);
   // static daemon identity (name, species, ...); live needs arrive in snapshots from the game
-  const roster = useMemo(() => new Map(createStarterRoster().map((d) => [d.id, d])), []);
+  const roster = useMemo(() => new Map(boot.care.daemons.map((d) => [d.id, d])), [boot]);
   const [selected, setSelected] = useState<string | null>(null);
   const [snap, setSnap] = useState<StateSnapshot | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(boot.notice ?? null);
 
   useEffect(() => {
     if (host.current) gm.mount(host.current);
-    let timer: number | undefined;
+    let timer: number | undefined = boot.notice ? window.setTimeout(() => setToast(null), 6000) : undefined;
     const offs = [
       gm.bus.on("select", setSelected),
       gm.bus.on("state", setSnap),
@@ -30,8 +57,22 @@ export function App() {
       window.clearTimeout(timer);
       gm.destroy();
     };
-  }, [gm]);
+  }, [gm, boot.notice]);
 
+  const onImport = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await gm.importSave(await file.text());
+      window.location.reload();
+    } catch (e) {
+      setToast(e instanceof SaveError ? `Import failed: ${e.message}` : "Import failed.");
+    }
+  };
+  const onReset = async () => {
+    if (!window.confirm("Delete your save and start a new daycare?")) return;
+    await gm.reset();
+    window.location.reload();
+  };
   const send = (c: Command) => gm.bus.emit("command", c);
   const daemon = selected ? roster.get(selected) : undefined;
   const view = snap?.daemons.find((v) => v.id === selected);
@@ -39,6 +80,12 @@ export function App() {
     <div className="shell">
       <header className="top">
         <h1>Daemon Daycare</h1>
+        <nav className="menu" aria-label="Save">
+          <button onClick={() => download("daemon-daycare-save.json", gm.exportSave())}>Export</button>
+          <button onClick={() => fileInput.current?.click()}>Import</button>
+          <button onClick={() => void onReset()}>New game</button>
+          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => void onImport(e.target.files?.[0])} />
+        </nav>
       </header>
       <div className="stagewrap">
         <main ref={host} className="stage" />

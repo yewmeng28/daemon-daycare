@@ -29,6 +29,8 @@ export interface GameEvents {
   state: StateSnapshot;
   command: Command;
   toast: string;
+  /** something worth saving happened (care action, catch-up) */
+  changed: undefined;
 }
 
 type Handler<T> = (payload: T) => void;

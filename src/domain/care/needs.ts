@@ -19,6 +19,8 @@ export const BALANCE = {
   /** a daemon below this energy goes looking for a bed; above wakeEnergy it wakes up */
   sleepyEnergy: 25,
   wakeEnergy: 95,
+  /** time spent away (or with the tab hidden) counts at this fraction, so breaks are not punished */
+  offlineFactor: 0.6,
 };
 
 export const clamp = (v: number, lo = 0, hi = 100): number => Math.min(hi, Math.max(lo, v));

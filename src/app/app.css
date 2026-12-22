@@ -1,7 +1,7 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: #fff4dc; overscroll-behavior: none; }
 .shell { display: flex; flex-direction: column; height: 100%; padding-bottom: env(safe-area-inset-bottom); }
-.top { padding: 6px 12px; background: #5a3d2b; border-bottom: 3px solid #2a1d2e; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: #5a3d2b; border-bottom: 3px solid #2a1d2e; }
 .top h1 { margin: 0; font-size: 16px; }
 .stage { flex: 1; min-height: 0; }
 .stage canvas { image-rendering: pixelated; touch-action: none; }
@@ -34,3 +34,6 @@ body { background: #2a1d2e; font-family: ui-monospace, Menlo, monospace; color: 
 .food.disliked { opacity: .65; }
 .food:disabled { opacity: .35; cursor: not-allowed; }
 .profile .blurb { display: none; }
+.menu { display: flex; gap: 6px; }
+.menu button { font: inherit; font-size: 12px; background: #e9d9b4; color: #2a1d2e; border: 2px solid #2a1d2e; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.loading { align-items: center; justify-content: center; }

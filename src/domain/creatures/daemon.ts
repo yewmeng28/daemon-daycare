@@ -20,6 +20,7 @@ export interface Daemon {
   /** 0-100 */
   needs: Needs;
   affection: number;
+  status: "active" | "sleeping";
 }
 
 export const NEED_LABELS: Record<keyof Needs, string> = {
@@ -40,6 +41,7 @@ export function createDaemon(id: string, name: string, speciesId: SpeciesId, own
     personality: [...SPECIES[speciesId].personality],
     needs: { hunger: 80, happiness: 70, energy: 90, cleanliness: 85, health: 100 },
     affection: 0,
+    status: "active",
   };
 }
 

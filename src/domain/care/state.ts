@@ -5,8 +5,10 @@ import { createStarterInventory, type Inventory } from "./food";
 export interface CareState {
   daemons: Daemon[];
   inventory: Inventory;
+  /** epoch ms up to which the needs have been simulated */
+  lastSimulatedAt: number;
 }
 
-export function createCareState(): CareState {
-  return { daemons: createStarterRoster(), inventory: createStarterInventory() };
+export function createCareState(now = Date.now()): CareState {
+  return { daemons: createStarterRoster(), inventory: createStarterInventory(), lastSimulatedAt: now };
 }

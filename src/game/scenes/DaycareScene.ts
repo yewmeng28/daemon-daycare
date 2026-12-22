@@ -3,6 +3,7 @@ import { feed, canFeed, groom, pet } from "../../domain/care/actions";
 import { FOODS } from "../../domain/care/food";
 import { createCareState, type CareState } from "../../domain/care/state";
 import { isRested } from "../../domain/care/needs";
+import { elapsedMs, formatDuration, simulateGame } from "../../domain/simulation/simulate";
 import { CollisionGrid, type WorldLayout } from "../../domain/world/collision";
 import { depthFor, type Prop } from "../../utils/depth";
 import { DaemonEntity } from "../entities/DaemonEntity";
@@ -31,6 +32,7 @@ export class DaycareScene extends Phaser.Scene {
   private care!: CareState;
   private timeScale = 1;
   private sinceSnapshot = 0;
+  private lastFrameAt = Date.now();
 
   constructor() {
     super("Daycare");
@@ -155,6 +157,7 @@ export class DaycareScene extends Phaser.Scene {
       const eat = () => {
         const r = feed(d, this.care.inventory, c.food);
         if (!r.ok) return refuse(r.message);
+        this.markChanged();
         playSfx("eat");
         e.doFor("Eating", 1700, r.reaction === "disliked" ? "idle" : "happy", {
           bob: true,
@@ -175,6 +178,34 @@ export class DaycareScene extends Phaser.Scene {
       if (!e.walkThen(spot, "Heading to food", eat)) eat();
     }
     this.emitState();
+    this.markChanged();
+  }
+
+  /**
+   * Phaser stops its clock while the tab is hidden. Use wall-clock timestamps (not frame deltas) as the
+   * source of truth and run the offline simulation over whatever time the game missed.
+   */
+  private catchUpAfterGap(dt: number): void {
+    const now = Date.now();
+    const missed = now - this.lastFrameAt - dt;
+    this.lastFrameAt = now;
+    this.care.lastSimulatedAt = now; // saves always carry the time the state is current to
+    if (missed < 5000) return;
+    const from = now - missed;
+    const sim = simulateGame({ ...this.care, lastSimulatedAt: from }, now);
+    for (const e of this.entities) {
+      const after = sim.state.daemons.find((d) => d.id === e.daemon.id);
+      if (!after) continue;
+      e.daemon.needs = after.needs;
+      e.daemon.status = after.status;
+      e.syncStatus();
+    }
+    if (elapsedMs(from, now) > 60_000) this.bus.emit("toast", `Welcome back! You were away for ${formatDuration(missed)}.`);
+    this.markChanged();
+  }
+
+  private markChanged(): void {
+    this.bus.emit("changed", undefined);
   }
 
   private emitState(): void {
@@ -196,6 +227,7 @@ export class DaycareScene extends Phaser.Scene {
 
   update(_t: number, dt: number): void {
     for (const e of this.entities) e.update(dt);
+    this.catchUpAfterGap(dt);
     this.sinceSnapshot += dt;
     if (this.sinceSnapshot >= 250) {
       this.sinceSnapshot = 0;
