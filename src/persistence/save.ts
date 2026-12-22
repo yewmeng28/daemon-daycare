@@ -107,7 +107,7 @@ function readState(raw: unknown): CareState {
     nextOfferAt: num(raw.nextOfferAt, now),
     nextId: Math.max(1, Math.floor(num(raw.nextId, 1))),
     completedBookings: Math.max(0, Math.floor(num(raw.completedBookings, 0))),
-    eggs,
+    eggs: eggs.map((e) => ({ ...e, gift: typeof e.gift === "string" ? e.gift : undefined })),
     bonds,
     journal,
     nextEventAt: num(raw.nextEventAt, now + 30 * 60_000),

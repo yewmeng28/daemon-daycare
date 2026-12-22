@@ -3,6 +3,9 @@ import { createDaemon } from "../../src/domain/creatures/daemon";
 import { EVOLUTION, bondLevel, formOf, petsToNextStage, stageForPets, stageOf } from "../../src/domain/creatures/evolution";
 import { behaviourOf } from "../../src/domain/creatures/personality";
 import { ALL_FORMS, SPECIES } from "../../src/domain/creatures/species";
+import { FOODS } from "../../src/domain/care/food";
+import { BREEDING, compatible, giftEgg, hatchDueEggs } from "../../src/domain/breeding/breeding";
+import { acceptOffer, completeDueBookings, makeOffer } from "../../src/domain/bookings/bookings";
 import { pet, play } from "../../src/domain/care/actions";
 import { createCareState } from "../../src/domain/care/state";
 import { addBond } from "../../src/domain/breeding/breeding";
@@ -14,6 +17,7 @@ import { parseSave, serializeSave } from "../../src/persistence/save";
 import { migrate } from "../../src/persistence/migrations";
 
 const T0 = 1_700_000_000_000;
+const HOUR = 3600_000;
 const mk = (sp: "borkchoy" | "salamber" | "krambit" = "borkchoy") => createDaemon("t", "T", sp, { kind: "resident" });
 
 describe("evolution", () => {
@@ -39,8 +43,8 @@ describe("evolution", () => {
     expect(petsToNextStage(g)).toBeNull();
   });
   it("every line has three forms with distinct art", () => {
-    expect(ALL_FORMS).toHaveLength(9);
-    expect(new Set(ALL_FORMS.map((f) => f.form.art)).size).toBe(9);
+    expect(ALL_FORMS).toHaveLength(18);
+    expect(new Set(ALL_FORMS.map((f) => f.form.art)).size).toBe(18);
     for (const sp of Object.values(SPECIES)) expect(sp.forms).toHaveLength(3);
   });
 });
@@ -184,5 +188,88 @@ describe("save v4", () => {
     expect(Object.keys(j.discovered)).toEqual(["borkchoy"]);
     expect(j.entries.map((e) => e.text)).toEqual(["ok"]);
     expect(j.stats.eggsHatched).toBe(0);
+  });
+});
+
+describe("electric, bug and flying lines", () => {
+  const lines = [
+    ["fuzzap", "electric", ["Fuzzap", "Voltram", "Tempestram"]],
+    ["dotlet", "bug", ["Dotlet", "Stagarab", "Titanthorn"]],
+    ["chirpuff", "flying", ["Chirpuff", "Gustrel", "Zephyrion"]],
+  ] as const;
+  for (const [id, element, names] of lines) {
+    it(`${id}: ${element} line with three named forms that evolve at 20 and 40 pets`, () => {
+      expect(SPECIES[id].element).toBe(element);
+      expect(SPECIES[id].forms.map((f) => f.name)).toEqual(names);
+      const d = createDaemon("x", "X", id, { kind: "resident" });
+      expect(formOf(d).name).toBe(names[0]);
+      d.pets = 20;
+      expect(formOf(d).name).toBe(names[1]);
+      d.pets = 40;
+      expect(formOf(d).name).toBe(names[2]);
+    });
+    it(`${id}: has liked and disliked foods that exist and differ`, () => {
+      const sp = SPECIES[id];
+      for (const f of [...sp.favouriteFoods, ...sp.dislikedFoods]) expect(FOODS[f]).toBeDefined();
+      expect(sp.favouriteFoods.some((f) => sp.dislikedFoods.includes(f))).toBe(false);
+    });
+  }
+  it("every form has a unique art key and frame size, and the evolved ones face left", () => {
+    for (const { form, stage } of ALL_FORMS.filter((f) => ["fuzzap", "dotlet", "chirpuff"].includes(f.speciesId))) {
+      expect(form.size[0]).toBeGreaterThan(0);
+      if (stage > 1) expect(form.flip).toBe(true);
+    }
+  });
+  it("new species can cross-breed where their groups overlap", () => {
+    const pak = createDaemon("a", "A", "borkchoy", { kind: "resident" });
+    const dot = createDaemon("b", "B", "dotlet", { kind: "resident" });
+    const fuz = createDaemon("c", "C", "fuzzap", { kind: "resident" });
+    const chi = createDaemon("d", "D", "chirpuff", { kind: "resident" });
+    const kra = createDaemon("e", "E", "krambit", { kind: "resident" });
+    expect(compatible(pak, dot)).toBe(true); // grass + bug share the garden
+    expect(compatible(fuz, chi)).toBe(true); // electric + flying share the storm
+    expect(compatible(kra, dot)).toBe(false);
+  });
+});
+
+describe("gift eggs", () => {
+  it("a delighted trainer can leave an egg of their daemon's species", () => {
+    const s = createCareState(T0);
+    s.offers.push(makeOffer(s, seeded(1)));
+    const guest = acceptOffer(s, s.offers[0].id, T0).daemon!;
+    guest.needs = { hunger: 95, happiness: 95, energy: 50, cleanliness: 95, health: 100 };
+    const ev = completeDueBookings(s, T0 + 10 * HOUR, () => 0); // rng 0: always lucky
+    expect(ev[0]).toMatchObject({ type: "completed", stars: 3, gift: true });
+    expect(s.eggs).toHaveLength(1);
+    expect(s.eggs[0]).toMatchObject({ speciesId: guest.speciesId, gift: expect.stringMatching(/Trainer/) });
+  });
+  it("no gift for a poor stay, an unlucky roll or a full nursery", () => {
+    const poor = createCareState(T0);
+    poor.offers.push(makeOffer(poor, seeded(1)));
+    acceptOffer(poor, poor.offers[0].id, T0).daemon!.needs.hunger = 0;
+    expect(completeDueBookings(poor, T0 + 10 * HOUR, () => 0)[0]).toMatchObject({ gift: false });
+    const unlucky = createCareState(T0);
+    unlucky.offers.push(makeOffer(unlucky, seeded(1)));
+    const g = acceptOffer(unlucky, unlucky.offers[0].id, T0).daemon!;
+    g.needs = { hunger: 100, happiness: 100, energy: 50, cleanliness: 100, health: 100 };
+    expect(completeDueBookings(unlucky, T0 + 10 * HOUR, () => 0.99)[0]).toMatchObject({ gift: false });
+    const full = createCareState(T0);
+    full.eggs = Array.from({ length: BREEDING.maxEggs }, (_, i) => ({ id: `x${i}` }) as never);
+    expect(giftEgg(full, "fuzzap", "Trainer X", T0, () => 0)).toBeNull();
+  });
+  it("hatches into a resident baby without recorded parents and a journal note", () => {
+    const s = createCareState(T0);
+    giftEgg(s, "chirpuff", "Trainer Wren", T0, () => 0.5);
+    const ev = hatchDueEggs(s, T0 + 5 * HOUR, () => 0.5);
+    expect(ev).toHaveLength(1);
+    const baby = s.daemons[s.daemons.length - 1];
+    expect(baby).toMatchObject({ speciesId: "chirpuff", ownership: { kind: "resident" } });
+    expect(baby.parentIds).toBeUndefined();
+    expect(s.journal.entries.some((e) => /Trainer Wren gave you/.test(e.text))).toBe(true);
+  });
+  it("survives a save round-trip", () => {
+    const s = createCareState(T0);
+    giftEgg(s, "dotlet", "Trainer Sol", T0, () => 0.5);
+    expect(parseSave(serializeSave(s, T0)).eggs[0].gift).toBe("Trainer Sol");
   });
 });

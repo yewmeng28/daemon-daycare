@@ -173,7 +173,7 @@ export class DaycareScene extends Phaser.Scene {
       } else {
         playSfx("yum");
         const stars = "★".repeat(ev.stars) + "☆".repeat(3 - ev.stars);
-        this.bus.emit("toast", `${ev.name} went home with ${ev.trainer}. ${stars} +${ev.reward} coins`);
+        this.bus.emit("toast", `${ev.name} went home with ${ev.trainer}. ${stars} +${ev.reward} coins${ev.gift ? " and a thank-you egg!" : ""}`);
       }
     }
   }
@@ -429,6 +429,7 @@ export class DaycareScene extends Phaser.Scene {
       eggs: this.care.eggs.map((e) => ({
         id: e.id,
         parents: e.parentIds.map((id) => this.care.daemons.find((d) => d.id === id)?.name ?? "?") as [string, string],
+        gift: e.gift,
         createdAt: e.createdAt,
         hatchAt: e.hatchAt,
         nextWarmAt: e.nextWarmAt,

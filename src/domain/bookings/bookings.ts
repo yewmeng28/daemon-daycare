@@ -4,6 +4,8 @@ import type { Rng } from "../creatures/wander";
 import type { CareState } from "../care/state";
 import { dropBondsOf } from "../relationships/relationships";
 import { logEntry } from "../journal/journal";
+import { GIFT_EGG_CHANCE, giftEgg } from "../breeding/breeding";
+import { MAX_DAEMONS } from "../limits";
 import { GUEST_NAMES, TRAINERS } from "./trainers";
 
 const MIN = 60_000;
@@ -30,12 +32,11 @@ export interface Booking {
 
 export type BookingEvent =
   | { type: "offer"; guestName: string; trainer: string }
-  | { type: "completed"; name: string; trainer: string; stars: 1 | 2 | 3; reward: number; reputation: number };
+  | { type: "completed"; name: string; trainer: string; stars: 1 | 2 | 3; reward: number; reputation: number; gift: boolean };
 
 /** reputation needed for each level (level 1 at 0 points) */
 export const REPUTATION_STEPS = [0, 10, 25, 50, 100];
 export const MAX_OFFERS = 3;
-export const MAX_DAEMONS = 12;
 
 export function reputationLevel(rep: number): number {
   let lvl = 1;
@@ -115,7 +116,7 @@ export function declineOffer(s: CareState, offerId: string): void {
 }
 
 /** Return every guest whose stay is over and pay out. Mutates `s`. */
-export function completeDueBookings(s: CareState, now: number): BookingEvent[] {
+export function completeDueBookings(s: CareState, now: number, rng: Rng = Math.random, timeScale = 1): BookingEvent[] {
   const events: BookingEvent[] = [];
   for (const b of [...s.bookings]) {
     if (b.endAt > now) continue;
@@ -132,7 +133,10 @@ export function completeDueBookings(s: CareState, now: number): BookingEvent[] {
     dropBondsOf(s, guest.id);
     logEntry(s, "booking", `${guest.name} went home with ${b.trainer} (${stars} star${stars > 1 ? "s" : ""}, +${reward} coins).`, now);
     if (s.completedBookings % 5 === 0) logEntry(s, "milestone", `${s.completedBookings} guests cared for!`, now);
-    events.push({ type: "completed", name: guest.name, trainer: b.trainer, stars, reward, reputation: s.reputation - before });
+    // a trainer who is delighted may leave a thank-you egg of their Daemon's species
+    const gift = stars === 3 && rng() < GIFT_EGG_CHANCE && giftEgg(s, guest.speciesId, b.trainer, now, rng, timeScale) !== null;
+    if (gift) logEntry(s, "booking", `${b.trainer} left an egg as a thank-you gift.`, now);
+    events.push({ type: "completed", name: guest.name, trainer: b.trainer, stars, reward, reputation: s.reputation - before, gift });
   }
   return events;
 }
@@ -155,7 +159,7 @@ export function arriveTrainers(s: CareState, now: number, rng: Rng, timeScale = 
 }
 
 export function advanceBookings(s: CareState, now: number, rng: Rng, timeScale = 1): BookingEvent[] {
-  return [...completeDueBookings(s, now), ...arriveTrainers(s, now, rng, timeScale)];
+  return [...completeDueBookings(s, now, rng, timeScale), ...arriveTrainers(s, now, rng, timeScale)];
 }
 
 

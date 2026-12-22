@@ -155,7 +155,7 @@ test("14: petting a daemon 20 times evolves it into its next form", async ({ pag
   await expect(page.getByText(/Pak evolved into Barkale/)).toBeVisible();
   await page.getByRole("button", { name: "Journal" }).click();
   await expect(page.getByText(/Pak evolved from Borkchoy into Barkale/)).toBeVisible();
-  await expect(page.getByText(/Discovered 4\/9 forms/)).toBeVisible();
+  await expect(page.getByText(/Discovered 4\/18 forms/)).toBeVisible();
 });
 
 test("15: the journal lists the discovered forms and play is an activity", async ({ page }) => {
@@ -163,6 +163,6 @@ test("15: the journal lists the discovered forms and play is an activity", async
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByText("had a wonderful time playing")).toBeVisible();
   await page.getByRole("button", { name: "Journal" }).click();
-  await expect(page.getByText(/Discovered 3\/9 forms/)).toBeVisible();
+  await expect(page.getByText(/Discovered 3\/18 forms/)).toBeVisible();
   await expect(page.getByText("Discovered Borkchoy!")).toBeVisible();
 });

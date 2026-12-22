@@ -9,10 +9,11 @@ engine.DEFAULT_MARGIN = 12
 from PIL import Image, ImageDraw  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "assets" / "concepts" / "evolutions.png"
-LINES = [["borkchoy", "barkale", "howlettuce"], ["salamber", "magmander", "calderander"], ["krambit", "krambrine", "krambarnacle"]]
+LINES = [["borkchoy", "barkale", "howlettuce"], ["salamber", "magmander", "calderander"], ["krambit", "krambrine", "krambarnacle"],
+         ["fuzzap", "voltram", "tempestram"], ["dotlet", "stagarab", "titanthorn"], ["chirpuff", "gustrel", "zephyrion"]]
 k, pad = 5, 14
 cell = 80 * k
-sheet = Image.new("RGBA", (3 * cell + 4 * pad, 3 * (cell + 16) + 4 * pad), (143, 207, 106, 255))
+sheet = Image.new("RGBA", (3 * cell + 4 * pad, len(LINES) * (cell + 16) + 4 * pad), (143, 207, 106, 255))
 d = ImageDraw.Draw(sheet)
 for r, line in enumerate(LINES):
     for c, n in enumerate(line):

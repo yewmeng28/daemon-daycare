@@ -19,7 +19,8 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "anim"
-NAMES = ["borkchoy", "barkale", "howlettuce", "salamber", "magmander", "calderander", "krambit", "krambrine", "krambarnacle"]
+NAMES = ["borkchoy", "barkale", "howlettuce", "salamber", "magmander", "calderander", "krambit", "krambrine", "krambarnacle",
+         "fuzzap", "voltram", "tempestram", "dotlet", "stagarab", "titanthorn", "chirpuff", "gustrel", "zephyrion"]
 GRASS = (143, 207, 106, 255)
 
 

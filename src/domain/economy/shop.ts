@@ -8,6 +8,9 @@ export const PRICES: Record<FoodId, number> = {
   roasted_chestnut: 9,
   sea_kelp: 8,
   shell_cracker: 9,
+  spark_seed: 8,
+  honey_drop: 9,
+  cloud_biscuit: 8,
 };
 
 export interface PurchaseResult {

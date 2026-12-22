@@ -21,8 +21,8 @@ describe("depth sorting", () => {
 });
 
 describe("species table", () => {
-  it("defines the three starters", () => {
-    expect(SPECIES_IDS).toEqual(["borkchoy", "salamber", "krambit"]);
+  it("defines the three starters first, then the later lines", () => {
+    expect(SPECIES_IDS).toEqual(["borkchoy", "salamber", "krambit", "fuzzap", "dotlet", "chirpuff"]);
     for (const id of SPECIES_IDS) expect(SPECIES[id].id).toBe(id);
   });
 });

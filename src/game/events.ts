@@ -29,7 +29,7 @@ export interface StateSnapshot {
   reputation: number;
   offers: Offer[];
   bookings: BookingView[];
-  eggs: { id: string; parents: [string, string]; createdAt: number; hatchAt: number; nextWarmAt: number }[];
+  eggs: { id: string; parents: [string, string]; gift?: string; createdAt: number; hatchAt: number; nextWarmAt: number }[];
   /** every pair of residents with what breeding them would take (shown in the nursery) */
   pairs: { a: string; b: string; aName: string; bName: string; ok: boolean; reason: string; chance: number; bondPct: number }[];
   /** daemons currently in the daycare (the roster can change when guests come and go) */

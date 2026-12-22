@@ -108,9 +108,7 @@ export function NurseryPanel({ snap, onCommand, onClose }: Props) {
         return (
           <div className="card" key={e.id}>
             <div style={{ flex: 1 }}>
-              🥚 <strong>
-                {e.parents[0]} &amp; {e.parents[1]}
-              </strong>
+              🥚 <strong>{e.gift ? `Gift from ${e.gift}` : `${e.parents[0]} & ${e.parents[1]}`}</strong>
               <small>Hatches in {formatDuration(Math.max(0, e.hatchAt - now))}</small>
               <div className="bar" role="progressbar" aria-label="Incubation" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                 <i className="affection" style={{ width: `${pct}%` }} />

@@ -304,5 +304,311 @@
         84
       ]
     }
+  },
+  "fuzzap": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        72,
+        60
+      ]
+    }
+  },
+  "voltram": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        92,
+        64
+      ]
+    }
+  },
+  "tempestram": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        104,
+        84
+      ]
+    }
+  },
+  "dotlet": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 9,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        72,
+        60
+      ]
+    }
+  },
+  "stagarab": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        92,
+        64
+      ]
+    }
+  },
+  "titanthorn": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 7,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        104,
+        84
+      ]
+    }
+  },
+  "chirpuff": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 9,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        72,
+        60
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        72,
+        60
+      ]
+    }
+  },
+  "gustrel": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 9,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        92,
+        64
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        92,
+        64
+      ]
+    }
+  },
+  "zephyrion": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "sleep": {
+      "frames": 4,
+      "fps": 2,
+      "size": [
+        104,
+        84
+      ]
+    },
+    "happy": {
+      "frames": 6,
+      "fps": 10,
+      "size": [
+        104,
+        84
+      ]
+    }
   }
 }

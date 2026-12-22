@@ -255,6 +255,21 @@ Resident Daemons evolve as their bond grows (bond level rises every 10 pets). **
 Evolutions keep the line's element, personality and favourite food. Each form has its own idle, walk, sleep and happy
 animations.
 
+## 2.6 Additional Lines
+
+Beyond the three canonical starters, three more lines exist for Electric, Bug and Flying Daemons. They follow the same
+rules as 2.5 (new body plan per stage, 48 → 56–68 → 72–80 px, evolved forms face left, evolve at 20 / 40 pets). They are
+not starters: they arrive as **Guest Daemons**, and become residents through **gift eggs** (a trainer delighted by a
+3-star stay may leave an egg of their Daemon's species) or by breeding with a compatible resident.
+
+| Line | Stage 1 | Stage 2 | Stage 3 | Favourite foods |
+|---|---|---|---|---|
+| Electric | **Fuzzap** — front-view lamb in static-charged wool, bolt-shaped tuft and little gold horns | **Voltram** — side-view ram, crackling wool, curled gold horn, bolt tail | **Tempestram** — colossal storm ram with a thundercloud mane, spiral horns and lightning arcing between the tips | Spark Seed, Roasted Chestnut |
+| Bug | **Dotlet** — round ladybird-style beetle with a cream face and amber-knobbed antennae; flutters tiny wings when happy | **Stagarab** — emerald stag beetle with gilt wing-case edges and long curved mandibles | **Titanthorn** — colossal bronze rhinoceros beetle, gilded plates set with glowing amber gems | Honey Drop, Leaf Salad |
+| Flying | **Chirpuff** — round blue chick with a feather tuft and stubby flapping wings | **Gustrel** — sleek swallow with a forked tail and a flapping wing | **Zephyrion** — stately wind-bird with a feather-fan crest, ribbon tail and a gem on its chest | Cloud Biscuit, Sweet Berry |
+
+Breeding groups: Fuzzap and Chirpuff share *storm* (they can interbreed); Dotlet shares *land* with Borkchoy and Salamber.
+
 ---
 
 # 3. Gameplay Systems

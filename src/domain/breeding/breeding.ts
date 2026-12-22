@@ -2,7 +2,7 @@ import { createDaemon, type Daemon } from "../creatures/daemon";
 import { SPECIES } from "../creatures/species";
 import type { Rng } from "../creatures/wander";
 import type { CareState } from "../care/state";
-import { MAX_DAEMONS } from "../bookings/bookings";
+import { MAX_DAEMONS } from "../limits";
 import { logEntry } from "../journal/journal";
 
 const MIN = 60_000;
@@ -39,6 +39,8 @@ export interface Egg {
   incubationMs: number;
   hatchAt: number;
   nextWarmAt: number;
+  /** set for an egg a trainer gave you as thanks (the parents are not in the daycare) */
+  gift?: string;
 }
 
 export type BreedingEvent =
@@ -111,6 +113,29 @@ function makeEgg(s: CareState, a: Daemon, b: Daemon, now: number, rng: Rng, time
     hatchAt: now + incubationMs,
     nextWarmAt: now,
   };
+}
+
+/** Chance that a trainer leaves a gift egg after a 3-star stay. */
+export const GIFT_EGG_CHANCE = 0.35;
+
+/** An egg given by a trainer: the species of the guest they left with you. Null if the nursery is full. Mutates `s`. */
+export function giftEgg(s: CareState, speciesId: Egg["speciesId"], trainer: string, now: number, rng: Rng, timeScale = 1): Egg | null {
+  if (s.eggs.length >= BREEDING.maxEggs) return null;
+  const incubationMs = BREEDING.incubationMs / timeScale;
+  const egg: Egg = {
+    id: `e${s.nextId++}`,
+    parentIds: ["", ""],
+    speciesId,
+    personality: [...SPECIES[speciesId].personality].sort(() => rng() - 0.5).slice(0, 3),
+    tint: rng() < 0.15 ? 0xfff0a0 : undefined,
+    createdAt: now,
+    incubationMs,
+    hatchAt: now + incubationMs,
+    nextWarmAt: now,
+    gift: trainer,
+  };
+  s.eggs.push(egg);
+  return egg;
 }
 
 function restParents(a: Daemon, b: Daemon, now: number, ms: number): void {
@@ -191,7 +216,7 @@ export function hatchDueEggs(s: CareState, now: number, rng: Rng): BreedingEvent
     if (egg.hatchAt > now || s.daemons.length >= MAX_DAEMONS) continue;
     const baby = createDaemon(`h${s.nextId++}`, HATCHLING_NAMES[Math.floor(rng() * HATCHLING_NAMES.length)], egg.speciesId, { kind: "resident" }, 0);
     baby.personality = egg.personality;
-    baby.parentIds = [...egg.parentIds];
+    if (!egg.gift) baby.parentIds = [...egg.parentIds];
     baby.bornAt = egg.hatchAt;
     baby.tint = egg.tint;
     baby.needs = { hunger: 70, happiness: 90, energy: 80, cleanliness: 100, health: 100 };
@@ -199,7 +224,7 @@ export function hatchDueEggs(s: CareState, now: number, rng: Rng): BreedingEvent
     s.eggs = s.eggs.filter((e) => e.id !== egg.id);
     s.journal.stats.eggsHatched += 1;
     const parents = egg.parentIds.map((id) => s.daemons.find((d) => d.id === id)?.name ?? "a Daemon that has since moved on");
-    logEntry(s, "hatch", `${baby.name} hatched from ${parents[0]} and ${parents[1]}'s egg.`, now);
+    logEntry(s, "hatch", egg.gift ? `${baby.name} hatched from the egg ${egg.gift} gave you.` : `${baby.name} hatched from ${parents[0]} and ${parents[1]}'s egg.`, now);
     events.push({ type: "hatched", name: baby.name, daemonId: baby.id, speciesId: baby.speciesId });
   }
   return events;
